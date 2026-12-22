@@ -43,6 +43,14 @@ class IssuedCoupon {
         this.expiresAt = issuedAt.plus(VALIDITY);
     }
 
+    UUID activityId() { return activityId; }
+
+    boolean markUsed(Instant now) {
+        if (status.effectiveAt(expiresAt, now) != CouponStatus.UNUSED) return false;
+        status = CouponStatus.USED;
+        return true;
+    }
+
     Instant expiresAt() { return expiresAt; }
     String streamEventId() { return streamEventId; }
 }

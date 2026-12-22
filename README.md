@@ -68,3 +68,7 @@ JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳
 ## Phase 6 我的優惠券
 
 登入後呼叫 `GET /api/coupons/me?page=0` 查詢本人票券。券自正式發放起生效 7 天，詳見 [我的優惠券](docs/我的優惠券.md)。
+
+## Phase 7 結帳與核銷
+
+登入後查詢 `GET /api/products`，使用 `POST /api/orders` 送出結帳。詳見 [結帳與核銷](docs/結帳與核銷.md)。
