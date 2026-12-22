@@ -9,3 +9,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/verify-phase1.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Verify Redis stock initialization with Testcontainers
+        working-directory: backend
+        run: ./mvnw -B -Dtest=ActivityStockIT test
