@@ -12,6 +12,7 @@ Phase 1 建立 Vue 首頁、Spring Boot 就緒檢查及 PostgreSQL 遷移。尚�
 test -e .env || (umask 077 && echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env)
 # 既有 .env 保留原密碼，只補缺少的簽章金鑰
 grep -q '^JWT_SECRET=' .env || echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
+grep -q '^RABBIT_PASSWORD=' .env || echo "RABBIT_PASSWORD=$(openssl rand -hex 24)" >> .env
 docker compose up --build -d
 docker compose logs backend
 curl -fsS http://127.0.0.1:8088/api/ready
@@ -59,3 +60,7 @@ JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳
 ## Phase 4 領券預扣
 
 登入後呼叫 `POST /api/activities/{id}/claims`，帶上 Bearer JWT 和 `Idempotency-Key`。成功回 202 與待轉送事件 ID。[API 行為、限流與 Redis 設計](docs/領券預扣.md)
+
+## Phase 5 非同步發券
+
+新增 RabbitMQ。既有 .env 須補 RABBIT_PASSWORD。登入後呼叫 `GET /api/activities/{id}/claims/me` 查詢發券結果。發券狀態、重試與人工對帳見 [非同步發券](docs/非同步發券.md)。

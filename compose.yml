@@ -22,15 +22,32 @@ services:
       retries: 30
     volumes:
       - redis-data:/data
+  rabbitmq:
+    image: rabbitmq:4.4.1
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: coupon
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
   backend:
     build: backend
     environment:
+      RABBIT_HOST: rabbitmq
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD}
       REDIS_HOST: redis
       DB_URL: jdbc:postgresql://db:5432/coupon
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       COOKIE_SECURE: "false"
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     depends_on:
+      rabbitmq:
+        condition: service_healthy
       redis:
         condition: service_healthy
       db:
@@ -42,3 +59,4 @@ services:
 volumes:
   data:
   redis-data:
+  rabbit-data:

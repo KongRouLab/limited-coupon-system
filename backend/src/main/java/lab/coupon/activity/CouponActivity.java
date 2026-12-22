@@ -51,6 +51,10 @@ public class CouponActivity {
     int total() { return total; }
     int remaining() { return remaining; }
     StockState state() { return stockState; }
+    void confirmIssue() {
+        if (remaining <= 0) throw new IllegalStateException("No remaining database stock");
+        remaining--;
+    }
     void pause() { stockState = StockState.PAUSED; }
     void markReady() {
         if (stockState != StockState.NEW) throw new IllegalStateException("Reconciliation required");

@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 export WEB_PORT=0
 DB_PASSWORD="$(openssl rand -hex 24)"
 export DB_PASSWORD
+RABBIT_PASSWORD="$(openssl rand -hex 24)"
+export RABBIT_PASSWORD
 JWT_SECRET="$(openssl rand -base64 32)"
 export JWT_SECRET
 project="coupon-check-$(openssl rand -hex 8)"
@@ -42,4 +44,4 @@ python3 scripts/check-claim.py "$base" "$project"
 compose restart backend
 verify_ready
 python3 scripts/check-activity.py "$base" "$project" restarted
-echo "Phase 1 through 4 checks passed"
+echo "Phase 1 through 5 checks passed"
