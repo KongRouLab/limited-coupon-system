@@ -17,4 +17,4 @@ jobs:
           cache-dependency-path: backend/pom.xml
       - name: Verify Redis stock initialization with Testcontainers
         working-directory: backend
-        run: ./mvnw -B -Dtest=ActivityStockIT test
+        run: ./mvnw -B -Dtest=ActivityStockIT,ClaimStockIT test

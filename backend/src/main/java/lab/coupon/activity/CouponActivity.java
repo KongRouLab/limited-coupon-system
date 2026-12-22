@@ -45,6 +45,8 @@ public class CouponActivity {
 
     UUID id() { return id; }
     long version() { return version; }
+    Instant startsAt() { return startsAt; }
+    Instant endsAt() { return endsAt; }
     int total() { return total; }
     int remaining() { return remaining; }
     StockState state() { return stockState; }

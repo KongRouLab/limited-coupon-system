@@ -92,3 +92,13 @@
 - 完成 V3、CouponActivity、ActivityRepository、登入後的清單與明細 API。首次查詢時以 PostgreSQL 列鎖協調初始化，發現遺失或異常庫存時持久化 PAUSED。見 [活動庫存初始化](活動庫存初始化.md)。
 - Reviewer 指出單鍵型別錯誤可能使整頁失敗，並建議釐清售罄語意。已改為 MGET 批次讀取與 stockKnown，Redis 通訊異常回 503。複審通過。
 - 最終 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 20、失敗 0、跳過 0。./mvnw -o -Dtest=ActivityStockIT test 通過 1、失敗 0、跳過 0。bash scripts/verify-phase1.sh 通過，含四個並行首次查詢、未授權拒絕、有效期間、售罄、錯誤鍵型別、遺失後暫停與重啟驗證。未實測 Redis 全面斷線或實際領券。
+
+## Phase 4 領券預扣（進行中）
+
+- 驗收目標為庫存不超發、同帳號同活動只預扣一次、同鍵重送可識別原請求，每筆成功預扣都有待發券事件。Phase 5 負責正式發券。
+- 新增 ClaimRequest，從已驗證的 JWT subject 取得帳號，驗證 Idempotency-Key 的格式與長度。
+- 執行 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test，23 項通過、0 失敗、0 跳過。待確認 Redis 事件結構及限流範圍後接上領券 API 與並行測試。
+- 使用者確認每活動一條 Redis Stream，以及每帳號每活動每 10 秒最多 5 次，可設定。已接上受 JWT 保護的領券 API。
+- Reviewer 發現刪除 Stream 事件後仍可能回傳舊的受理結果。已增加事件數量與重送事件存在性檢查，發現異常時暫停活動。設計與 Phase 5 契約見 [領券預扣](領券預扣.md)。
+- Docker Compose 的 ./mvnw package 通過 26 項後端單元測試，0 失敗、0 跳過。bash scripts/verify-phase1.sh 通過，包含 HTTP 202/400/401/409/429、重送、事件數與先前階段回歸。
+- backend 執行 ./mvnw -o -Dtest=ActivityStockIT,ClaimStockIT test，7 項通過、0 失敗、0 跳過。20 帳號競爭 3 張，3 次受理、17 次售罄、剩 0 張、3 筆事件。同鍵並行只建立一筆，刪除事件後拒絕重送和新請求。Reviewer 複審通過。
