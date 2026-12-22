@@ -1,5 +1,6 @@
 package lab.coupon.auth;
 
+import java.util.Optional;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
@@ -33,11 +34,12 @@ class AuthService {
     record Session(String access, String refresh) {}
 
     void register(String email, String password) {
-        var account = new Account(email.toLowerCase(Locale.ROOT), passwords.encode(password));
+        Account account = new Account(email.toLowerCase(Locale.ROOT), passwords.encode(password));
         try {
             accounts.saveAndFlush(account);
         } catch (DataIntegrityViolationException ex) {
-            // Concurrent signups are arbitrated by PostgreSQL's unique constraint.
+            // 同一 Email 並行註冊時由 PostgreSQL 的唯一約束裁定。
+            // saveAndFlush 讓本方法能捕捉唯一鍵衝突，並將它轉成 HTTP 409。
             if (ex.getMostSpecificCause() instanceof java.sql.SQLException sql
                     && "23505".equals(sql.getSQLState())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT);
@@ -47,24 +49,28 @@ class AuthService {
     }
 
     Session login(String email, String password) {
-        var account = accounts.findByEmail(email.toLowerCase(Locale.ROOT));
+        Optional<Account> account = accounts.findByEmail(email.toLowerCase(Locale.ROOT));
+        // 帳號不存在時也驗證一次雜湊，減少登入耗時的差異。
         boolean valid = passwords.matches(password, account.map(Account::passwordHash).orElse(dummyHash));
         if (!valid || account.isEmpty()) throw unauthorized();
         UUID id = account.get().id();
+        // family 在同一次登入內保持固定，完整憑證的後半段則會輪替。
+        // 即使登出帶來輪替前的 Cookie，仍能透過 family 撤銷同一個工作階段。
         String family = randomToken();
         String refresh = family + "." + randomToken();
         Instant now = Instant.now();
-        var session = new Session(tokens.issue(id, now), refresh);
+        Session session = new Session(tokens.issue(id, now), refresh);
         sessions.save(new RefreshSession(hash(family), id, hash(refresh), now));
         return session;
     }
 
     @Transactional
     public Session refresh(String token) {
-        var session = sessions.findByTokenHash(hash(token)).orElseThrow(AuthService::unauthorized);
+        RefreshSession session = sessions.findByTokenHash(hash(token)).orElseThrow(AuthService::unauthorized);
         Instant now = Instant.now();
         if (!session.activeAt(now)) throw unauthorized();
         String next = family(token) + "." + randomToken();
+        // 交易提交時，JPA 會將輪替後的雜湊與期限寫回資料庫。
         session.rotate(hash(next), now);
         return new Session(tokens.issue(session.accountId(), now), next);
     }

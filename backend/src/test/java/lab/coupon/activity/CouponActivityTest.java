@@ -15,7 +15,7 @@ class CouponActivityTest {
     }
 
     @Test void startIncludedAndEndExcluded() {
-        var activity = activity(10, 100);
+        CouponActivity activity = activity(10, 100);
         assertEquals(UPCOMING, activity.period(start.minusNanos(1)));
         assertEquals(ACTIVE, activity.period(start));
         assertEquals(ACTIVE, activity.period(end.minusNanos(1)));
@@ -31,7 +31,7 @@ class CouponActivityTest {
     }
 
     @Test void pausedStockRequiresReconciliation() {
-        var activity = activity(10, 100);
+        CouponActivity activity = activity(10, 100);
         activity.markReady();
         activity.pause();
         assertThrows(IllegalStateException.class, activity::markReady);

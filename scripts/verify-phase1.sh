@@ -38,7 +38,8 @@ verify_ready
 curl -fsS --max-time 5 "$base/" | grep -q '限量優惠券'
 python3 scripts/check-auth.py "$base"
 python3 scripts/check-activity.py "$base" "$project" initial
+python3 scripts/check-claim.py "$base" "$project"
 compose restart backend
 verify_ready
 python3 scripts/check-activity.py "$base" "$project" restarted
-echo "Phase 1 through 3 checks passed"
+echo "Phase 1 through 4 checks passed"

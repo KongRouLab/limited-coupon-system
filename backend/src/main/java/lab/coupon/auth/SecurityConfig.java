@@ -31,7 +31,7 @@ class SecurityConfig {
 
     @Bean
     JwtDecoder decoder(SecretKey key) {
-        var decoder = NimbusJwtDecoder.withSecretKey(key).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).build();
         decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(Duration.ZERO), new JwtIssuerValidator(ISSUER)));
         return decoder;
@@ -40,7 +40,8 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain api(HttpSecurity http, JwtDecoder decoder) throws Exception {
         return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // Cookie endpoints require a non-simple request header. No cross-origin access.
+                // 續期與登出會使用瀏覽器附帶的 Cookie，因此要求自訂標頭 X-Coupon-Request。
+                // 跨來源帶此標頭會先觸發 CORS 預檢，目前沒有開放跨來源授權。
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()

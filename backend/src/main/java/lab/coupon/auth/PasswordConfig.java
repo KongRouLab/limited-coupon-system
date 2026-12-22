@@ -9,7 +9,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class PasswordConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
-        // Salt and hash lengths in bytes, parallelism, memory in KiB, iterations.
+        // 參數依序為鹽值長度、雜湊長度、平行度、記憶體用量及迭代次數。
+        // 前兩項以位元組計，記憶體用量以 KiB 計。
         return new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
     }
 }

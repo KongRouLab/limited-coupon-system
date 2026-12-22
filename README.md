@@ -55,3 +55,7 @@ JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳
 時間為 UTC，面額 faceValueTwd 使用新台幣整元。新資料庫的清單為空，管理後台尚未實作。詳見 [活動庫存初始化](docs/活動庫存初始化.md)。
 
 執行 `bash scripts/verify-phase1.sh` 會一併驗證前三階段。另可在 backend 以 `./mvnw -Dtest=ActivityStockIT test` 執行 Testcontainers Redis 測試。兩者皆需要 Docker。
+
+## Phase 4 領券預扣
+
+登入後呼叫 `POST /api/activities/{id}/claims`，帶上 Bearer JWT 和 `Idempotency-Key`。成功回 202 與待轉送事件 ID。[API 行為、限流與 Redis 設計](docs/領券預扣.md)

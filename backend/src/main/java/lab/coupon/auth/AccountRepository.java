@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.NativeQuery;
 public interface AccountRepository extends JpaRepository<Account, UUID> {
     Optional<Account> findByEmail(String email);
 
-    // PostgreSQL schema lookup works even before the first account exists.
+    // 直接檢查 coupon schema 是否存在，即使帳號資料表是空的也能完成就緒檢查。
     @NativeQuery("SELECT to_regnamespace('coupon') IS NOT NULL")
     boolean schemaReady();
 }

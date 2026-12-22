@@ -38,6 +38,7 @@ public class CouponActivity {
         this.stockState = StockState.NEW;
     }
 
+    // 活動區間包含開始時間，並排除結束時間。因此到達 endsAt 時立即回傳 ENDED。
     Period period(Instant now) {
         if (now.isBefore(startsAt)) return Period.UPCOMING;
         return now.isBefore(endsAt) ? Period.ACTIVE : Period.ENDED;
@@ -45,6 +46,8 @@ public class CouponActivity {
 
     UUID id() { return id; }
     long version() { return version; }
+    Instant startsAt() { return startsAt; }
+    Instant endsAt() { return endsAt; }
     int total() { return total; }
     int remaining() { return remaining; }
     StockState state() { return stockState; }

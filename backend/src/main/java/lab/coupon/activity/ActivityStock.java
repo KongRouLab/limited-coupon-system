@@ -17,7 +17,8 @@ class ActivityStock {
         this.redis = redis;
     }
 
-    // Keep related activity keys in the same Redis Cluster slot for Phase 4 Lua.
+    // 大括號內的活動 ID 是 Redis Cluster 的 hash tag。
+    // 同一活動的庫存、領取紀錄與 Stream 都在同一個 slot，Lua 才能一起操作。
     static String key(UUID id) {
         return "coupon:{" + id + "}:stock";
     }
@@ -31,13 +32,14 @@ class ActivityStock {
         }
     }
 
-    // MGET preserves input order and returns null for missing or non-string keys.
+    // MGET 依輸入順序回傳庫存，讓呼叫端可用索引對回活動。
+    // 鍵不存在或型別並非字串時，該位置回傳 null。
     List<String> read(List<UUID> ids) {
         if (ids.isEmpty()) return List.of();
         try {
             return redis.opsForValue().multiGet(ids.stream().map(ActivityStock::key).toList());
         } catch (DataAccessException failure) {
-            // A transport failure is not proof that individual keys were lost.
+            // 連線或指令失敗時無法判定個別庫存鍵是否遺失，因此回傳 503，不在這裡暫停活動。
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Stock unavailable", failure);
         }
     }
