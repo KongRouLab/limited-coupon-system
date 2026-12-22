@@ -35,7 +35,7 @@ if remaining == 0 then return 'SOLD_OUT' end
 
 -- Lua 指令失敗時，先前寫入不會自動回滾。
 -- 先驗證鍵的型別與庫存數量，再用 pcall 捕捉後續寫入異常並清理本次資料。
-local event = redis.pcall('XADD', KEYS[3], '*', 'activityId', activity, 'accountId', account)
+local event = redis.pcall('XADD', KEYS[3], '*', 'activityId', activity, 'accountId', account, 'traceId', ARGV[8])
 if type(event) == 'table' then return 'UNAVAILABLE' end
 local saved = redis.pcall('HSET', KEYS[2], account, retryKey .. ':' .. event)
 if type(saved) == 'table' then

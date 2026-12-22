@@ -5,6 +5,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 base, project = sys.argv[1:]
 assert project.startswith('coupon-check-')
@@ -44,7 +45,9 @@ post(route, 401, **{'Idempotency-Key': 'first'})
 auth = {'Authorization': login('a@example.org')}
 post(route, 400, **auth)
 first = {**auth, 'Idempotency-Key': 'first'}
-_, accepted = post(route, 202, **first)
+headers, accepted = post(route, 202, **first)
+trace = headers['X-Request-Id']
+assert str(uuid.UUID(trace)) == trace
 assert accepted['status'] == 'QUEUED' and accepted['eventId']
 assert post(route, 202, **first)[1] == accepted
 assert post(route, 409, **auth, **{'Idempotency-Key': 'other'})[1]['status'] == 'ALREADY_CLAIMED'
@@ -81,8 +84,37 @@ def database_stock(activity_id):
 issued(activity, auth['Authorization'], accepted['eventId'])
 assert database_stock(activity) == '0|1'
 
-# 模擬轉送已成功但 Stream 尚未記住進度，重送同一事件。
 key = f'coupon:{{{activity}}}:events'
+entries = json.loads(run('redis', 'redis-cli', '--json', 'XRANGE', key,
+                         accepted['eventId'], accepted['eventId']))
+assert len(entries) == 1
+fields = entries[0][1]
+assert dict(zip(fields[::2], fields[1::2]))['traceId'] == trace
+
+command = ['docker', 'compose', '-p', project, '-f', 'compose.yml']
+for _ in range(10):
+    logs = subprocess.check_output(command + ['logs', '--no-log-prefix', 'backend'], text=True)
+    if any(trace in line and 'Claim delivery committed' in line for line in logs.splitlines()):
+        break
+    time.sleep(1)
+else:
+    raise AssertionError('發券提交日誌未包含原始請求識別碼')
+
+def management(path, *args):
+    return run('web', 'wget', '-qO-', *args, f'http://backend:8081/actuator/{path}')
+
+
+assert json.loads(management('health/liveness')) == {'status': 'UP'}
+assert json.loads(management('health/readiness')) == {'status': 'UP'}
+anonymous = subprocess.run(command + ['exec', '-T', 'web', 'wget', '-SO-',
+                                      'http://backend:8081/actuator/metrics'],
+                           capture_output=True, text=True)
+assert anonymous.returncode != 0 and any(f' {status} ' in anonymous.stderr for status in (401, 403)), anonymous.stderr
+metric = json.loads(management('metrics/coupon.claim.requests?tag=outcome:QUEUED',
+                               '--header', 'Authorization: ' + auth['Authorization']))
+assert metric['measurements'] == [{'statistic': 'COUNT', 'value': 4.0}]
+
+# 模擬轉送已成功但 Stream 尚未記住進度，重送同一事件。
 assert run('redis', 'redis-cli', 'XGROUP', 'SETID', key, 'coupon-relay', '0-0') == 'OK'
 for _ in range(25):
     group = json.loads(run('redis', 'redis-cli', '--json', 'XINFO', 'GROUPS', key))[0]
@@ -107,7 +139,6 @@ run('db', 'psql', '-U', 'coupon', '-d', 'coupon', '-v', 'ON_ERROR_STOP=1', '-c',
     INSERT INTO coupon.coupon_activity(id,title,total,remaining,starts_at,ends_at,face_value_twd)
     VALUES ('{second}', 'broker outage', 1, 1, now()-interval '1 day', now()+interval '1 day', 100)
 """)
-command = ['docker', 'compose', '-p', project, '-f', 'compose.yml']
 subprocess.run(command + ['stop', 'rabbitmq'], check=True)
 try:
     _, queued = post(f'/api/activities/{second}/claims', 202, **first)

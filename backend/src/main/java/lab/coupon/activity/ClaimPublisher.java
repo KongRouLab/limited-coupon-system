@@ -12,11 +12,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 record ClaimPublisher(RabbitTemplate rabbit) {
-    void publish(ClaimEvent event) throws Exception {
+    void publish(ClaimEvent event, String trace) throws Exception {
         MessageProperties properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_TEXT_PLAIN);
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
         properties.setMessageId(event.activityId() + "/" + event.streamEventId());
+        if (trace != null && !trace.isBlank()) properties.setHeader("coupon-trace-id", trace);
         Message message = new Message(encode(event).getBytes(StandardCharsets.UTF_8), properties);
         CorrelationData correlation = new CorrelationData(UUID.randomUUID().toString());
         rabbit.send("", ClaimMessaging.QUEUE, message, correlation);
