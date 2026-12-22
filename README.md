@@ -72,3 +72,7 @@ JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳
 ## Phase 7 結帳與核銷
 
 登入後查詢 `GET /api/products`，使用 `POST /api/orders` 送出結帳。詳見 [結帳與核銷](docs/結帳與核銷.md)。
+
+## Phase 8 Vue 前端
+
+Compose 啟動後開啟 http://localhost:8088/，可註冊登入、查看活動、領券、查票券與結帳。服務狀態移至 `/health`。全新資料庫沒有活動，須先載入活動資料才有券可領。
