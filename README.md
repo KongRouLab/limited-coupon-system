@@ -10,6 +10,8 @@ Phase 1 建立 Vue 首頁、Spring Boot 就緒檢查及 PostgreSQL 遷移。尚�
 
 ```sh
 test -e .env || (umask 077 && echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env)
+# 既有 .env 保留原密碼，只補缺少的簽章金鑰
+grep -q '^JWT_SECRET=' .env || echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
 docker compose up --build -d
 docker compose logs backend
 curl -fsS http://127.0.0.1:8088/api/ready
@@ -23,6 +25,22 @@ curl -fsS http://127.0.0.1:8088/api/ready
 - Node 24，在 frontend 執行 npm ci，再執行 npm test 和 npm run build。
 - CI 建置兩個映像並執行單測，檢查空庫遷移及重啟後的就緒回應。Flyway 歷史表固定在 public，業務資料表使用 coupon schema。
 
-## Phase 1 整合驗證
+## Phase 1 與 2 整合驗證
 
 測試會自動分配本機連接埠。在根目錄執行 `bash scripts/verify-phase1.sh`。腳本使用獨立的 Compose 專案與暫存資料卷，建置映像、執行單測、檢查首頁、API 與 Flyway V1 成功紀錄，重啟後端再查一次。結束時移除本次測試的容器與資料卷。GitHub Actions 使用同一支腳本。
+
+## Phase 2 身分驗證
+
+本機使用 HTTP，Compose 只對 loopback 開放並關閉 Cookie Secure。其他部署使用 HTTPS，保留後端預設 Secure。金鑰由環境提供，不可提交 .env。整合驗證另需 Python 3。
+
+| 方法與路徑 | 輸入 | 成功結果 |
+| --- | --- | --- |
+| POST /api/auth/register | JSON email、password（至少 15 個字元，最多 256 個 UTF-16 單位） | 201，Email 不分大小寫，重複回 409 |
+| POST /api/auth/login | 同上 | 200，accessToken、expiresIn 及 HttpOnly Cookie |
+| POST /api/auth/refresh | Cookie 和 X-Coupon-Request: 1 | 200，更新 JWT 與 Cookie |
+| POST /api/auth/logout | Cookie 和 X-Coupon-Request: 1 | 204，清除本次登入的續期資格 |
+| GET /api/me | Authorization: Bearer 加上 JWT | 200，回傳登入者 id |
+
+JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳見 [登出和續期的競態條件](docs/登出與續期的競態條件.md)。前端自動續期與登入畫面留在 Phase 8。
+
+持久層採用 [JPA Entity 與 Repository](docs/JPA持久層選型.md)。

@@ -16,6 +16,8 @@ services:
     build: backend
     environment:
       DB_URL: jdbc:postgresql://db:5432/coupon
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      COOKIE_SECURE: "false"
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
     depends_on:
       db:

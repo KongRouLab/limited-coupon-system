@@ -1,14 +1,13 @@
 package lab.coupon;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
+import lab.coupon.auth.AccountRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-record ReadinessController(JdbcClient db) {
+record ReadinessController(AccountRepository accounts) {
     @GetMapping("/api/ready")
     public boolean ready() {
-        return db.sql("SELECT to_regnamespace('coupon') IS NOT NULL")
-                .query(Boolean.class).single();
+        return accounts.schemaReady();
     }
 }
