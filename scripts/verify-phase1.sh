@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 export WEB_PORT=0
 DB_PASSWORD="$(openssl rand -hex 24)"
 export DB_PASSWORD
+JWT_SECRET="$(openssl rand -base64 32)"
+export JWT_SECRET
 project="coupon-check-$(openssl rand -hex 8)"
 compose() { docker compose -p "$project" -f compose.yml "$@"; }
 
@@ -34,6 +36,7 @@ verify_ready() {
 }
 verify_ready
 curl -fsS --max-time 5 "$base/" | grep -q '限量優惠券'
+python3 scripts/check-auth.py "$base"
 compose restart backend
 verify_ready
-echo "Phase 1 smoke checks passed"
+echo "Phase 1 and 2 checks passed"

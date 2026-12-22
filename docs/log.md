@@ -54,3 +54,18 @@
 - 權限調整後執行 bash scripts/verify-phase1.sh，回傳 0。Docker 以 Java 25、Spring Boot 4.2.1 和 Node 24 建置前後端映像，建置流程包含後端 3 項及前端 2 項單測，兩個建置均通過。
 - PostgreSQL 19 空庫啟動成功，經 Nginx 取得首頁與 /api/ready 回應。保留資料卷重啟後端前後均查得 V1 成功紀錄 1 筆。測試容器、網路與資料卷均已清除。HTTP 檢查未涵蓋瀏覽器畫面。
 - 已讀取 GitHub main，交付分支為 feature/phase-1-foundation。遠端 CI 結果以 PR 檢查為準。
+
+### Phase 1 結案
+
+- Push 和 PR 的 GitHub Actions 均通過。經使用者同意，[PR #1](https://github.com/KongRouLab/High-Concurrency-System/pull/1) 已合併至 main（fbd6784）。
+
+## 2026-12-22 階段 2 身分驗證（進行中）
+
+- 分支 feature/phase-2-auth。驗收目標為註冊、登入、JWT 驗證、續期、登出、未授權拒絕與帳號隔離。
+- 本機 Maven 快取已具備所需依賴。backend 執行 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test，連線池設定 3 項、Argon2id 密碼驗證與隨機鹽值 2 項，共 5 通過、0 失敗、0 跳過。
+- 使用者選定 AA。Email + 密碼，暫不寄驗證信。Access JWT 15 分鐘，HttpOnly Refresh Cookie 7 天，每次續期輪替。登出撤銷續期，已簽發的 JWT 保留至到期。
+- Reviewer 發現舊方案以輪替前的雜湊登出會漏掉新憑證。已改為同一次登入沿用穩定識別碼，詳見 [登出與續期的競態條件](登出與續期的競態條件.md)。
+- 首輪 Docker 測試：後端 8 項通過。短密碼註冊預期 400，卻收到 401。Spring Security 攔截了錯誤轉送，已允許內部 ERROR dispatch，直接存取受保護 API 仍需 JWT。
+- 實作：V2 新增帳號和登入工作階段，密碼採 Argon2id，資料庫僅存續期憑證雜湊。新增註冊、登入、續期、登出與 /api/me。預設新密碼至少 15 字元，Email 不分大小寫。每次續期重算 7 天。
+- ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 8、失敗 0、跳過 0。修正後 bash scripts/verify-phase1.sh 兩次成功，含真實 PostgreSQL 19、HTTP 400/401/409、跨帳號隔離、並行續期只有一次成功、舊 Cookie 登出後新憑證不能續期、既有 JWT 仍可用。第二次加測另一裝置續期不受影響及無效 JWT 遭拒。重啟驗證通過。
+- Reviewer 已複審修正及筆記，未發現阻斷問題。登入 UI 和前端自動續期留至階段 8。遠端 CI 與 PR 見 feature/phase-2-auth。
