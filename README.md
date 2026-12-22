@@ -25,7 +25,7 @@ curl -fsS http://127.0.0.1:8088/api/ready
 - Node 24，在 frontend 執行 npm ci，再執行 npm test 和 npm run build。
 - CI 建置兩個映像並執行單測，檢查空庫遷移及重啟後的就緒回應。Flyway 歷史表固定在 public，業務資料表使用 coupon schema。
 
-## Phase 1 與 2 整合驗證
+## 跨階段整合驗證
 
 測試會自動分配本機連接埠。在根目錄執行 `bash scripts/verify-phase1.sh`。腳本使用獨立的 Compose 專案與暫存資料卷，建置映像、執行單測、檢查首頁、API 與 Flyway V1 成功紀錄，重啟後端再查一次。結束時移除本次測試的容器與資料卷。GitHub Actions 使用同一支腳本。
 
@@ -44,3 +44,14 @@ curl -fsS http://127.0.0.1:8088/api/ready
 JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳見 [登出和續期的競態條件](docs/登出與續期的競態條件.md)。前端自動續期與登入畫面留在 Phase 8。
 
 持久層採用 [JPA Entity 與 Repository](docs/JPA持久層選型.md)。
+
+## Phase 3 優惠券活動
+
+啟動 Compose 時一併啟動 Redis 8.12，保留原本 .env。登入後使用 Bearer JWT 呼叫以下端點。
+
+- GET /api/activities?page=0，每頁 20 筆，依開始時間與 UUID 排序。
+- GET /api/activities/{id}，不存在時回 404。
+
+時間為 UTC，面額 faceValueTwd 使用新台幣整元。新資料庫的清單為空，管理後台尚未實作。詳見 [活動庫存初始化](docs/活動庫存初始化.md)。
+
+執行 `bash scripts/verify-phase1.sh` 會一併驗證前三階段。另可在 backend 以 `./mvnw -Dtest=ActivityStockIT test` 執行 Testcontainers Redis 測試。兩者皆需要 Docker。

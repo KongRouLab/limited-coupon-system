@@ -76,3 +76,19 @@
 - [JPA 持久層選型](JPA持久層選型.md)：新增 Account、RefreshSession 與兩個 Repository。續期由條件 UPDATE 改成交易內悲觀寫入鎖與 dirty checking。登出以 JPQL 刪除。僅就緒檢查保留 PostgreSQL 原生查詢。V1、V2 不變。
 - Maven 補齊 4.2.1 JPA 依賴後，以 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 複驗，後端 10 通過、0 失敗、0 跳過。新增精確到期邊界與輪替重算七天測試。npm test 前端 2 通過、0 失敗、0 跳過，npm run build 成功。
 - bash scripts/verify-phase1.sh 通過。Docker 後端 10 項通過，PostgreSQL 實測並行註冊、並行續期、登出、裝置隔離與後端重啟均成功。獨立 Reviewer 靜態審查未發現阻斷問題。更新 [PR #2](https://github.com/KongRouLab/High-Concurrency-System/pull/2)，等待合併決策。
+
+### Phase 2 結案
+
+- JPA 版 b5bcf9f 的 push 及 PR CI 均通過。經使用者確認，[PR #2](https://github.com/KongRouLab/High-Concurrency-System/pull/2) 已合併到 main（9400f6d）。
+
+## 2026-12-22 階段 3 優惠券活動（進行中）
+
+- 分支 feature/phase-3-activity。目標為活動查詢、起訖判斷與 Redis 庫存初始化。驗收涵蓋時間邊界、無效數量、多次初始化不得覆寫扣減後的庫存。
+- 依既定技術清單加入 Spring Data Redis、Compose Redis 8.12 與 AOF，僅在內部網路提供服務。ActivityStock 使用 SET NX，既有數量即使為 0 也不覆蓋。此操作只能保護仍存在的鍵，不足以判定鍵消失後是否應重建。
+- backend 執行 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test，17 通過、0 失敗、0 跳過。./mvnw -o -Dtest=ActivityStockIT test 使用 Testcontainers Redis 8.12，1 通過、0 失敗、0 跳過。初始 10 張，扣到 7 張及 0 張後再次初始化，數量均保持不變。已加入 CI 步驟，尚未推送。
+- 待確認活動查詢權限、庫存遺失處理範圍、時間邊界與面額單位。尚未接上活動 API，不可將 SET NX 單獨作為遺失庫存的恢復機制。
+- 新增 Redis 後執行 bash scripts/verify-phase1.sh 回傳 0，既有登入流程、資料庫遷移及重啟回歸通過。獨立 Reviewer 已核對 Redis 元件、Compose、CI 與測試，未發現阻斷問題。
+- 使用者確認三項規則：登入後查詢、庫存遺失只暫停該活動並等待對帳、UTC 開始含結束不含，面額以新台幣整元表示。
+- 完成 V3、CouponActivity、ActivityRepository、登入後的清單與明細 API。首次查詢時以 PostgreSQL 列鎖協調初始化，發現遺失或異常庫存時持久化 PAUSED。見 [活動庫存初始化](活動庫存初始化.md)。
+- Reviewer 指出單鍵型別錯誤可能使整頁失敗，並建議釐清售罄語意。已改為 MGET 批次讀取與 stockKnown，Redis 通訊異常回 503。複審通過。
+- 最終 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 20、失敗 0、跳過 0。./mvnw -o -Dtest=ActivityStockIT test 通過 1、失敗 0、跳過 0。bash scripts/verify-phase1.sh 通過，含四個並行首次查詢、未授權拒絕、有效期間、售罄、錯誤鍵型別、遺失後暫停與重啟驗證。未實測 Redis 全面斷線或實際領券。
