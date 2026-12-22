@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export WEB_PORT=0
+export COUPON_EXPIRATION_POLL_MS=1000
 DB_PASSWORD="$(openssl rand -hex 24)"
 export DB_PASSWORD
 RABBIT_PASSWORD="$(openssl rand -hex 24)"
@@ -15,7 +16,7 @@ compose config -q
 docker info >/dev/null
 cleanup() {
   result=$?
-  if [ "$result" -ne 0 ]; then compose logs --tail 80 || true; fi
+  if [ "$result" -ne 0 ]; then compose logs --tail 200 || true; fi
   compose down -v || exit 1
   exit "$result"
 }
@@ -41,7 +42,8 @@ curl -fsS --max-time 5 "$base/" | grep -q '限量優惠券'
 python3 scripts/check-auth.py "$base"
 python3 scripts/check-activity.py "$base" "$project" initial
 python3 scripts/check-claim.py "$base" "$project"
+python3 scripts/check-my-coupons.py "$base" "$project"
 compose restart backend
 verify_ready
 python3 scripts/check-activity.py "$base" "$project" restarted
-echo "Phase 1 through 5 checks passed"
+echo "Phase 1 through 6 checks passed"

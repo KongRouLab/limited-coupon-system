@@ -64,3 +64,7 @@ JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳
 ## Phase 5 非同步發券
 
 新增 RabbitMQ。既有 .env 須補 RABBIT_PASSWORD。登入後呼叫 `GET /api/activities/{id}/claims/me` 查詢發券結果。發券狀態、重試與人工對帳見 [非同步發券](docs/非同步發券.md)。
+
+## Phase 6 我的優惠券
+
+登入後呼叫 `GET /api/coupons/me?page=0` 查詢本人票券。券自正式發放起生效 7 天，詳見 [我的優惠券](docs/我的優惠券.md)。

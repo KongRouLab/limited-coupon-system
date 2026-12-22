@@ -38,6 +38,7 @@ services:
   backend:
     build: backend
     environment:
+      COUPON_EXPIRATION_POLL_MS: ${COUPON_EXPIRATION_POLL_MS:-60000}
       RABBIT_HOST: rabbitmq
       RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD}
       REDIS_HOST: redis

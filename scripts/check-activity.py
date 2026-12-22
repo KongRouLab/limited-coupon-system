@@ -67,7 +67,7 @@ if stage == 'initial':
     assert stock(0, 'SET', '10') == 'OK'
     assert stock(1, 'DECRBY', '5') == '15'
 
-items = {item['id']: item for item in get(path)}
+items = {activity_id: get(path + "/" + activity_id) for activity_id in ids}
 assert items[ids[0]]['remaining'] is None and not items[ids[0]]['stockKnown']
 assert items[ids[1]]['remaining'] == 15
 assert not items[ids[2]]['stockKnown']
