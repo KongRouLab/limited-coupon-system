@@ -4,14 +4,14 @@
 
 ## 開始工作前
 
-- 先讀 [面試專案技術清單](面試專案_技術清單.md)，再檢查任務相關的程式、設定與測試。清單描述規劃，實作進度以現有檔案和執行結果為準。
+- 先讀 [開發計畫](docs/開發計畫.md)，再檢查任務相關的程式、設定與測試。若本機有面試專案技術清單，可參考但不要提交。實作進度以現有檔案和執行結果為準。
 - 使用繁體中文溝通。說明設計時，指出要解決的問題、可能的失敗情境、取捨與驗證方式。引用實際檔案或方法，區分已實作、提案和未驗證的部分。
 - 依使用者本次要求控制範圍。只問設計或審查時先提供分析。要求實作時，完成可獨立驗證的改動，保留既有工作，避免順手重構無關部分。
 - 遇到會改變業務語意或架構的未決事項，列出建議和影響，交由使用者決定。可獨立進行的工作繼續做。
 
 ## 技術方向
 
-- 後端採 Java、Spring Boot、Maven、PostgreSQL、Flyway、Redis 與 RabbitMQ。版本目標見技術清單。初始化前確認版本可取得且相容，已有專案時先核對建置檔與映像標籤。Spring Boot 4 程式碼須檢查 Jakarta 與 Jackson 3 的相容性。
+- 後端採 Java、Spring Boot、Maven、PostgreSQL、Flyway、Redis 與 RabbitMQ。初始化前確認版本可取得且相容，已有專案時先核對建置檔與映像標籤。Spring Boot 4 程式碼須檢查 Jakarta 與 Jackson 3 的相容性。
 - PostgreSQL 存取統一使用 JPA Entity 與 Spring Data Repository。Service 負責業務流程與交易，不直接寫 SQL。優先用衍生查詢與 JPQL，必要的 Native SQL 限於 Repository 並說明原因。Flyway 管理 DDL，Hibernate 僅驗證結構。
 - 前端採 Vue，涵蓋登入、活動、我的優惠券與結帳。元件庫尚未選定。倒數和庫存顯示僅供參考，領取資格與結帳金額由後端判定。
 - 登入採 Argon2id、短效 JWT access token 與 refresh token。從驗證後的身分取得使用者識別碼。避免將密碼、token 或其他機密寫入日誌、版本庫或映像。
