@@ -11,6 +11,8 @@
 
 ## 技術方向
 
+- Java 正式程式與測試一律明確宣告區域變數的型別，包含泛型參數，禁止使用 `var`。
+
 - 後端採 Java、Spring Boot、Maven、PostgreSQL、Flyway、Redis 與 RabbitMQ。初始化前確認版本可取得且相容，已有專案時先核對建置檔與映像標籤。Spring Boot 4 程式碼須檢查 Jakarta 與 Jackson 3 的相容性。
 - PostgreSQL 存取統一使用 JPA Entity 與 Spring Data Repository。Service 負責業務流程與交易，不直接寫 SQL。優先用衍生查詢與 JPQL，必要的 Native SQL 限於 Repository 並說明原因。Flyway 管理 DDL，Hibernate 僅驗證結構。
 - 前端採 Vue，涵蓋登入、活動、我的優惠券與結帳。元件庫尚未選定。倒數和庫存顯示僅供參考，領取資格與結帳金額由後端判定。

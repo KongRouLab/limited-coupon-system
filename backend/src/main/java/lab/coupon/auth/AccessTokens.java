@@ -12,10 +12,10 @@ record AccessTokens(JwtEncoder encoder) {
     static final Duration TTL = Duration.ofMinutes(15);
 
     String issue(UUID account, Instant now) {
-        var claims = JwtClaimsSet.builder().subject(account.toString())
+        JwtClaimsSet claims = JwtClaimsSet.builder().subject(account.toString())
                 .issuer(SecurityConfig.ISSUER).id(UUID.randomUUID().toString())
                 .issuedAt(now).expiresAt(now.plus(TTL)).build();
-        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 }

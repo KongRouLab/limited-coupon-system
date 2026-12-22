@@ -1,4 +1,4 @@
--- stock, 每帳號的領取紀錄, 待轉送 Stream 均屬於同一個活動。
+-- 三個鍵依序為活動庫存、帳號領取紀錄及待轉送的 Stream。
 local account, retryKey, activity = ARGV[1], ARGV[2], ARGV[3]
 local claimType = redis.call('TYPE', KEYS[2]).ok
 if claimType ~= 'none' and claimType ~= 'hash' then return 'INVALID_STOCK' end
@@ -19,6 +19,7 @@ if previous then
     return 'ALREADY_CLAIMED'
 end
 
+-- 使用 Redis 的伺服器時間判斷活動起訖，讓不同應用程式副本採用同一時間來源。
 local time = redis.call('TIME')
 local now = tonumber(time[1]) * 1000000 + tonumber(time[2])
 if now < tonumber(ARGV[4]) then return 'UPCOMING' end
@@ -32,7 +33,8 @@ local remaining = tonumber(raw)
 if remaining + claimed ~= tonumber(ARGV[6]) then return 'INVALID_STOCK' end
 if remaining == 0 then return 'SOLD_OUT' end
 
--- Lua 執行錯誤不會回滾。先驗證鍵，再對寫入失敗清理已建立的資料。
+-- Lua 指令失敗時，先前寫入不會自動回滾。
+-- 先驗證鍵的型別與庫存數量，再用 pcall 捕捉後續寫入異常並清理本次資料。
 local event = redis.pcall('XADD', KEYS[3], '*', 'activityId', activity, 'accountId', account)
 if type(event) == 'table' then return 'UNAVAILABLE' end
 local saved = redis.pcall('HSET', KEYS[2], account, retryKey .. ':' .. event)

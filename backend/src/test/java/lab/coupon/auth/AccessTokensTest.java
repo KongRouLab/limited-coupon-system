@@ -1,5 +1,6 @@
 package lab.coupon.auth;
 
+import org.springframework.security.oauth2.jwt.Jwt;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
@@ -14,7 +15,7 @@ class AccessTokensTest {
     private final UUID user = UUID.randomUUID();
 
     @Test void subjectAndLifetime() {
-        var jwt = config.decoder(key).decode(tokens.issue(user, Instant.now()));
+        Jwt jwt = config.decoder(key).decode(tokens.issue(user, Instant.now()));
         assertEquals(user.toString(), jwt.getSubject());
         assertEquals(jwt.getIssuedAt().plusSeconds(900), jwt.getExpiresAt());
     }

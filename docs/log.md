@@ -93,6 +93,11 @@
 - Reviewer 指出單鍵型別錯誤可能使整頁失敗，並建議釐清售罄語意。已改為 MGET 批次讀取與 stockKnown，Redis 通訊異常回 503。複審通過。
 - 最終 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 20、失敗 0、跳過 0。./mvnw -o -Dtest=ActivityStockIT test 通過 1、失敗 0、跳過 0。bash scripts/verify-phase1.sh 通過，含四個並行首次查詢、未授權拒絕、有效期間、售罄、錯誤鍵型別、遺失後暫停與重啟驗證。未實測 Redis 全面斷線或實際領券。
 
+### Java 型別宣告
+
+- 採方案 A，正式程式與測試一律明確宣告區域變數型別。已更新 AGENTS.md。
+- Maven 離線單元測試 20 項通過，0 失敗、0 跳過。Java 原始碼已無 var，git diff --check 通過。
+
 ## Phase 4 領券預扣（進行中）
 
 - 驗收目標為庫存不超發、同帳號同活動只預扣一次、同鍵重送可識別原請求，每筆成功預扣都有待發券事件。Phase 5 負責正式發券。
@@ -102,3 +107,8 @@
 - Reviewer 發現刪除 Stream 事件後仍可能回傳舊的受理結果。已增加事件數量與重送事件存在性檢查，發現異常時暫停活動。設計與 Phase 5 契約見 [領券預扣](領券預扣.md)。
 - Docker Compose 的 ./mvnw package 通過 26 項後端單元測試，0 失敗、0 跳過。bash scripts/verify-phase1.sh 通過，包含 HTTP 202/400/401/409/429、重送、事件數與先前階段回歸。
 - backend 執行 ./mvnw -o -Dtest=ActivityStockIT,ClaimStockIT test，7 項通過、0 失敗、0 跳過。20 帳號競爭 3 張，3 次受理、17 次售罄、剩 0 張、3 筆事件。同鍵並行只建立一筆，刪除事件後拒絕重送和新請求。Reviewer 複審通過。
+
+### Java 型別與繁體中文註解
+
+- 將先前的型別調整一併提交。Java、Redis Lua 與整合腳本的說明性英文註解已改成繁體中文，並補充列鎖、Cookie 續期、庫存初始化、限流及 Lua 寫入失敗的處理原因。
+- 後端單元測試 26 項通過，0 失敗、0 跳過。Python 語法與 git diff --check 通過，Reviewer 複審未發現阻斷問題。

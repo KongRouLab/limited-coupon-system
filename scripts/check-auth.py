@@ -1,4 +1,4 @@
-"""Exercise the real HTTP API against the isolated Compose database."""
+"""使用隔離的 Compose 資料庫驗證身分驗證 API。"""
 import concurrent.futures
 import json
 import sys
@@ -71,7 +71,7 @@ for name in ['a', 'b']:
     assert 'Max-Age=0' in headers['Set-Cookie']
     check(401, 'auth/refresh', {}, cookie=refresh2)
     assert identity(access2) == ids[-1]
-    # Logging out on one device must not revoke the other device.
+    # 登出只應撤銷這次登入，另一台裝置應能繼續續期。
     other_access, other_refresh = session(*check(200, 'auth/refresh', {}, cookie=other_device))
     assert identity(other_access) == ids[-1]
     check(204, 'auth/logout', {}, cookie=other_refresh)

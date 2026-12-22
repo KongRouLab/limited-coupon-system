@@ -15,12 +15,12 @@ class ActivityStockIT {
     static final GenericContainer<?> redis = new GenericContainer<>("redis:8.12").withExposedPorts(6379);
 
     @Test void initializingAgainPreservesPartialAndSoldOutStock() {
-        var factory = new LettuceConnectionFactory(redis.getHost(), redis.getMappedPort(6379));
+        LettuceConnectionFactory factory = new LettuceConnectionFactory(redis.getHost(), redis.getMappedPort(6379));
         factory.afterPropertiesSet();
         try {
-            var template = new StringRedisTemplate(factory);
-            var stock = new ActivityStock(template);
-            var id = UUID.randomUUID();
+            StringRedisTemplate template = new StringRedisTemplate(factory);
+            ActivityStock stock = new ActivityStock(template);
+            UUID id = UUID.randomUUID();
             assertThrows(IllegalArgumentException.class, () -> stock.initializeOnce(id, 0));
             assertTrue(ActivityStock.parseRemaining(stock.read(java.util.List.of(id)).getFirst(), 10).isEmpty());
             assertTrue(stock.initializeOnce(id, 10));

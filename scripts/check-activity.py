@@ -1,4 +1,4 @@
-"""Verify authenticated activity reads against the isolated Compose project."""
+"""在隔離的 Compose 環境驗證登入後的活動查詢。"""
 import concurrent.futures
 import json
 import subprocess

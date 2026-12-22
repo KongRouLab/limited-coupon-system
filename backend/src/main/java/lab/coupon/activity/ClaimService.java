@@ -29,6 +29,7 @@ class ClaimService {
 
     Result claim(ClaimRequest request) {
         try {
+            // 先在 Redis 限流，讓被拒絕的請求不必查 PostgreSQL。
             long retryMs = stock.retryAfterMillis(request, limit, windowMs);
             if (retryMs > 0) {
                 return new Result(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", null, Math.ceilDiv(retryMs, 1000));
@@ -40,6 +41,7 @@ class ClaimService {
                 activity = lifecycle.initialize(request.activityId());
             }
             String outcome = stock.reserve(request, activity);
+            // 確認庫存或事件資料異常才暫停活動，Redis 連線失敗則由下方回傳 503。
             if ("INVALID_STOCK".equals(outcome)) {
                 lifecycle.pause(activity.id(), activity.version());
                 outcome = "UNAVAILABLE";

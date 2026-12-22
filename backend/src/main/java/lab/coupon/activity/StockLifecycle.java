@@ -16,9 +16,11 @@ class StockLifecycle {
 
     @Transactional
     public CouponActivity initialize(UUID id) {
-        var activity = activities.findLockedById(id).orElseThrow();
+        CouponActivity activity = activities.findLockedById(id).orElseThrow();
+        // 第二個請求取得列鎖後，須重新確認第一個請求是否已完成初始化。
         if (activity.state() != CouponActivity.StockState.NEW) return activity;
-        // Only untouched stock may be initialized. Never refill an existing Redis key.
+        // 只有資料庫剩餘量等於總量，且 Redis 尚無庫存鍵時，才可首次寫入。
+        // 如果任一條件不符，保留既有庫存並暫停活動，等待對帳。
         if (activity.remaining() != activity.total() || !stock.initializeOnce(id, activity.total())) {
             activity.pause();
         } else {
@@ -29,7 +31,8 @@ class StockLifecycle {
 
     @Transactional
     public void pause(UUID id, long observedVersion) {
-        var activity = activities.findLockedById(id).orElseThrow();
+        CouponActivity activity = activities.findLockedById(id).orElseThrow();
+        // 版本相符時才暫停，避免用舊的觀察結果覆蓋較新的狀態。
         if (activity.state() == CouponActivity.StockState.READY && activity.version() == observedVersion) {
             activity.pause();
         }

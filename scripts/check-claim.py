@@ -1,4 +1,4 @@
-"""Check the authenticated claim endpoint in the isolated Compose project."""
+"""在隔離的 Compose 環境驗證登入後的領券 API。"""
 import json
 import subprocess
 import sys
