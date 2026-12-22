@@ -43,7 +43,8 @@ python3 scripts/check-auth.py "$base"
 python3 scripts/check-activity.py "$base" "$project" initial
 python3 scripts/check-claim.py "$base" "$project"
 python3 scripts/check-my-coupons.py "$base" "$project"
+python3 scripts/check-checkout.py "$base" "$project"
 compose restart backend
 verify_ready
 python3 scripts/check-activity.py "$base" "$project" restarted
-echo "Phase 1 through 6 checks passed"
+echo "Phase 1 through 7 checks passed"

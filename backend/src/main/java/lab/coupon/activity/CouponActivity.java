@@ -49,6 +49,7 @@ public class CouponActivity {
     Instant startsAt() { return startsAt; }
     Instant endsAt() { return endsAt; }
     int total() { return total; }
+    int faceValueTwd() { return faceValueTwd; }
     int remaining() { return remaining; }
     StockState state() { return stockState; }
     void confirmIssue() {

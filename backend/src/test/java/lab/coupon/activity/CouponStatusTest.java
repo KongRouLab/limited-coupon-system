@@ -14,6 +14,14 @@ class CouponStatusTest {
         assertEquals(expiry, coupon.expiresAt());
     }
 
+    @Test void redemptionRejectsExpiredAndPreviouslyUsedCoupons() {
+        IssuedCoupon coupon = new IssuedCoupon(UUID.randomUUID(), UUID.randomUUID(), "123-0",
+                Instant.parse("2026-12-22T00:00:00Z"));
+        org.junit.jupiter.api.Assertions.assertFalse(coupon.markUsed(expiry));
+        org.junit.jupiter.api.Assertions.assertTrue(coupon.markUsed(expiry.minusNanos(1)));
+        org.junit.jupiter.api.Assertions.assertFalse(coupon.markUsed(expiry.minusNanos(1)));
+    }
+
     @Test void unusedCouponExpiresAtExactBoundary() {
         assertEquals(CouponStatus.UNUSED, CouponStatus.UNUSED.effectiveAt(expiry, expiry.minusNanos(1)));
         assertEquals(CouponStatus.EXPIRED, CouponStatus.UNUSED.effectiveAt(expiry, expiry));
