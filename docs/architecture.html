@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>限量優惠券系統架構</title>
+<style>
+:root{color-scheme:light;--ink:#19302d;--muted:#4e6460;--accent:#076352;--line:#cbdad6;--paper:#fcfdfb;--soft:#eaf4ee}
+*{box-sizing:border-box}body{margin:0;background:#f1f5f1;color:var(--ink);font-family:system-ui,sans-serif;line-height:1.7}main{width:min(960px,calc(100% - 36px));margin:auto;padding:48px 0 72px}header{padding:32px; background:#143d36;color:#fff;border-radius:18px}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.2;margin-bottom:.65rem}header p{margin-bottom:0;color:#d8ece3}section{margin-top:34px}article,details,.sim{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 20px}details+details{margin-top:9px}summary{cursor:pointer;font-weight:700}details p{margin:10px 0 0}code{overflow-wrap:anywhere}a{color:var(--accent)}header a{color:#fff}.flow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}.node{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-weight:650}.arrow{color:var(--accent)}.note{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}.grid p{margin:0}button{font:inherit;border-radius:7px;border:1px solid var(--accent);background:var(--accent);color:#fff;padding:5px 12px;cursor:pointer}.secondary{background:white;color:var(--accent)}button:disabled{opacity:.55;cursor:default}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #27866d;outline-offset:3px}.controls{display:flex;flex-wrap:wrap;gap:8px}output{display:block;background:var(--soft);border-radius:8px;margin-top:12px;padding:10px 14px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>限量優惠券系統架構</h1>
+<p>Phase 1–8 · 從登入、搶券到結帳</p>
+</header>
+<section aria-labelledby="overview">
+<h2 id="overview">請求從哪裡進來？</h2>
+<div class="flow" aria-label="瀏覽器經 Nginx 呼叫 Spring Boot">
+<span class="node">瀏覽器／API 用戶端</span><span class="arrow" aria-hidden="true">→</span>
+<span class="node">Nginx</span><span class="arrow" aria-hidden="true">→</span>
+<span class="node">Spring Boot</span>
+</div>
+<p>Nginx 提供 Vue 靜態檔，並轉送 <code>/api</code> 請求。後端是單一 Spring Boot 應用，身分、活動與結帳依模組組織。Docker Compose 同時啟動 Redis、RabbitMQ 和 PostgreSQL。</p>
+<div class="grid">
+<article><h3>Redis</h3><p>限流、即時庫存、預扣防重與待轉送事件。</p></article>
+<article><h3>RabbitMQ</h3><p>承接發券訊息，讓後端依消費速度落庫。</p></article>
+<article><h3>PostgreSQL</h3><p>保存帳號、活動、正式票券、商品與訂單。JPA 讀寫，Flyway 管理資料表版本。</p></article>
+</div>
+</section>
+<section aria-labelledby="steps">
+<h2 id="steps">沿著一張券走一遍</h2>
+<details open><summary>1. 登入與身分驗證</summary>
+<p><code>POST /api/auth/login</code> 查詢 PostgreSQL 並比對 Argon2id 密碼雜湊。登入成功取得 15 分鐘的 Access JWT，以及 HttpOnly Cookie 裡的 7 天 Refresh Token。受保護的 API 從驗證後的 JWT 取得帳號，續期時會輪替 Refresh Token。<a href="登出與續期的競態條件.md">續期與登出設計</a></p></details>
+<details><summary>2. 查活動與初始化庫存</summary>
+<p><code>GET /api/activities</code> 從 PostgreSQL 分頁讀取活動，向 Redis 批次讀取庫存。首次查詢新活動時，後端用 PostgreSQL 列鎖與 Redis <code>SET NX</code> 建立庫存。已初始化的庫存若遺失，該活動暫停等待對帳。<a href="活動庫存初始化.md">庫存初始化</a></p></details>
+<details><summary>3. 領券預扣與防重</summary>
+<p><code>POST /api/activities/{id}/claims</code> 先限流，預設每帳號每活動 10 秒 5 次。Redis Lua 在一次執行中預扣、記錄領取者及寫入活動 Stream。同鍵重送取得原事件 ID。<code>202 QUEUED</code> 表示已受理預扣。<a href="領券預扣.md">預扣與冪等</a></p></details>
+<details><summary>4. RabbitMQ 轉送與正式發券</summary>
+<p><strong>Redis Stream → RabbitMQ → PostgreSQL</strong>。發布獲確認且無退回才確認 Stream；消費端等資料庫交易提交才確認 RabbitMQ。遇到中斷可以重送，資料庫唯一約束確保同帳號同活動最多一張券。<code>GET /api/activities/{id}/claims/me</code> 查到正式紀錄才回 <code>ISSUED</code>。<a href="非同步發券.md">發券與對帳</a></p></details>
+<details><summary>5. 我的優惠券與到期排程</summary>
+<p><code>GET /api/coupons/me</code> 每頁查本人 20 張券。效期從正式發券起算 168 小時，查詢當下即可辨識到期。排程只更新仍未使用的過期券，已核銷的券保留 <code>USED</code>。<a href="我的優惠券.md">票券狀態</a></p></details>
+<details><summary>6. 結帳與核銷</summary>
+<p><code>POST /api/orders</code> 依商品 SKU 從 PostgreSQL 取價。後端鎖住本人優惠券，檢查有效期和狀態，再於同一交易核銷並建單。折扣最多抵到 0 元。寫入訂單失敗時，券狀態一併回滾。<a href="結帳與核銷.md">結帳與交易</a></p></details>
+</section>
+<section aria-labelledby="demo">
+<h2 id="demo">試走一次最後一張券</h2>
+<div class="sim">
+<p class="note">這是頁內示意。點擊兩個請求，觀察庫存、排隊與正式發券的差別。</p>
+<div class="controls">
+<button id="first" type="button">小明領券</button>
+<button id="second" type="button">小美領券</button>
+<button id="issue" type="button" disabled>背景發券</button>
+<button id="reset" type="button" class="secondary">重設</button>
+</div>
+<output id="result" aria-live="polite">剩餘 1 張 · Stream 0 筆 · 正式發券 0 張</output>
+</div>
+</section>
+<section aria-labelledby="scope">
+<h2 id="scope">目前的實作與驗證邊界</h2>
+<p>Vue 已接上登入、活動、票券和結帳，服務狀態可從 /health 開啟。Phase 7 本機曾通過 40 項後端單元測試和 Docker 整合驗證，包含並行核銷、重送與建單失敗回滾。Redis 採每秒同步 AOF，驟停仍可能失去最近寫入。<a href="log.md">開發與測試紀錄</a></p>
+</section>
+</main>
+<script>
+const first = document.getElementById('first');
+const second = document.getElementById('second');
+const issue = document.getElementById('issue');
+const result = document.getElementById('result');
+let winner = '';
+let issued = false;
+function render(message = '') {
+  issue.disabled = !winner || issued;
+  result.textContent = '剩餘 ' + (winner ? 0 : 1) + ' 張 · Stream ' + (winner ? 1 : 0)
+    + ' 筆 · 正式發券 ' + (issued ? 1 : 0) + ' 張' + (message ? '。' + message : '');
+}
+function claim(name) {
+  if (!winner) {
+    winner = name;
+    render(name + '的請求已受理，回傳 QUEUED。');
+  } else if (winner === name) {
+    render('同一請求重送，仍使用原本的事件。');
+  } else {
+    render(name + '收到 SOLD_OUT。');
+  }
+}
+first.addEventListener('click', () => claim('小明'));
+second.addEventListener('click', () => claim('小美'));
+issue.addEventListener('click', () => {
+  issued = true;
+  render('PostgreSQL 已寫入' + winner + '的優惠券，現在可查到 ISSUED。');
+});
+document.getElementById('reset').addEventListener('click', () => {
+  winner = '';
+  issued = false;
+  render();
+});
+</script>
+</body>
+</html>
