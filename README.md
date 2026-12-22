@@ -2,7 +2,7 @@
 
 [開發計畫](docs/開發計畫.md) · [測試與開發紀錄](docs/log.md)
 
-Phase 1 建立 Vue 首頁、Spring Boot 就緒檢查及 PostgreSQL 遷移。尚未開放領券。
+Vue 與 Spring Boot 的本機展示專案，涵蓋註冊登入、限量搶券、非同步發券與結帳核銷。
 
 ## 本機啟動
 
@@ -42,7 +42,7 @@ curl -fsS http://127.0.0.1:8088/api/ready
 | POST /api/auth/logout | Cookie 和 X-Coupon-Request: 1 | 204，清除本次登入的續期資格 |
 | GET /api/me | Authorization: Bearer 加上 JWT | 200，回傳登入者 id |
 
-JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳見 [登出和續期的競態條件](docs/登出與續期的競態條件.md)。前端自動續期與登入畫面留在 Phase 8。
+JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳見 [登出和續期的競態條件](docs/登出與續期的競態條件.md)。Vue 會在 access token 到期時嘗試續期。
 
 持久層採用 [JPA Entity 與 Repository](docs/JPA持久層選型.md)。
 
@@ -76,3 +76,33 @@ JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳
 ## Phase 8 Vue 前端
 
 Compose 啟動後開啟 http://localhost:8088/，可註冊登入、查看活動、領券、查票券與結帳。服務狀態移至 `/health`。全新資料庫沒有活動，須先載入活動資料才有券可領。
+
+### 載入展示活動
+
+等 `/api/ready` 回傳 `true` 後執行下列指令。每次會建立一個有效 1 小時、限量 10 張、面額 100 元的活動。商品由 Flyway V6 建立。
+
+```bash
+docker compose exec -T db psql -U coupon -d coupon -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO coupon.coupon_activity(id,title,total,remaining,starts_at,ends_at,face_value_twd)
+VALUES (gen_random_uuid(), '本機展示優惠券', 10, 10, now(), now()+interval '1 hour', 100);
+SQL
+```
+
+1. 在首頁註冊並登入。
+2. 開啟活動頁領券，等「排隊中」轉為「已領取」。
+3. 在「我的優惠券」確認票券可用。
+4. 到結帳頁選一件 80 元的方格筆記本，套用 100 元優惠券。訂單應實付 0 元，原券在「我的優惠券」顯示已使用。
+
+## Phase 9 部署與壓測
+
+使用 Docker、kind、kubectl 與 Python 3 建立專用 kind 叢集。
+
+```bash
+export COUPON_KUBECONFIG="$PWD/.coupon-kind.local"
+kind create cluster --name coupon-phase9 --kubeconfig "$COUPON_KUBECONFIG" --wait 120s
+bash scripts/deploy-kind.sh
+python3 scripts/check-kind.py
+kubectl --kubeconfig "$COUPON_KUBECONFIG" --context kind-coupon-phase9 -n coupon port-forward service/web 8088:8080
+```
+
+在有 Docker Compose、curl、jq、Python 3 與 OpenSSL 的環境執行 `bash scripts/load-test.sh`，預設讓 40 個帳號競爭 10 張券，並核對正式發券、兩邊庫存與佇列。
