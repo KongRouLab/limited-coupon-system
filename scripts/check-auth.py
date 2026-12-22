@@ -51,7 +51,9 @@ check(400, "auth/register", dict(email="a@example.org", password="short"))
 ids = []
 for name in ['a', 'b']:
     credentials = dict(email=name + '@example.org', password='demo-test-passphrase')
-    check(201, 'auth/register', credentials)
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        signups = list(pool.map(lambda _: request('auth/register', credentials), range(2)))
+    assert sorted(r[0] for r in signups) == [201, 409]
     check(409, 'auth/register', dict(credentials, email=credentials['email'].upper()))
     check(401, 'auth/login', dict(credentials, password='incorrect password'))
     access, refresh = session(*check(200, 'auth/login', credentials))

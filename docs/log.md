@@ -69,3 +69,10 @@
 - 實作：V2 新增帳號和登入工作階段，密碼採 Argon2id，資料庫僅存續期憑證雜湊。新增註冊、登入、續期、登出與 /api/me。預設新密碼至少 15 字元，Email 不分大小寫。每次續期重算 7 天。
 - ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 8、失敗 0、跳過 0。修正後 bash scripts/verify-phase1.sh 兩次成功，含真實 PostgreSQL 19、HTTP 400/401/409、跨帳號隔離、並行續期只有一次成功、舊 Cookie 登出後新憑證不能續期、既有 JWT 仍可用。第二次加測另一裝置續期不受影響及無效 JWT 遭拒。重啟驗證通過。
 - Reviewer 已複審修正及筆記，未發現阻斷問題。登入 UI 和前端自動續期留至階段 8。遠端 CI 與 PR 見 feature/phase-2-auth。
+
+### Phase 2 持久層重構
+
+- 使用者選定 A。全部採 JPA Entity 與 Spring Data Repository，特殊查詢才使用 Native SQL。驗收包含既有 API、並行註冊、續期與登出、Flyway 結構驗證。
+- [JPA 持久層選型](JPA持久層選型.md)：新增 Account、RefreshSession 與兩個 Repository。續期由條件 UPDATE 改成交易內悲觀寫入鎖與 dirty checking。登出以 JPQL 刪除。僅就緒檢查保留 PostgreSQL 原生查詢。V1、V2 不變。
+- Maven 補齊 4.2.1 JPA 依賴後，以 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 複驗，後端 10 通過、0 失敗、0 跳過。新增精確到期邊界與輪替重算七天測試。npm test 前端 2 通過、0 失敗、0 跳過，npm run build 成功。
+- bash scripts/verify-phase1.sh 通過。Docker 後端 10 項通過，PostgreSQL 實測並行註冊、並行續期、登出、裝置隔離與後端重啟均成功。獨立 Reviewer 靜態審查未發現阻斷問題。更新 [PR #2](https://github.com/KongRouLab/High-Concurrency-System/pull/2)，等待合併決策。

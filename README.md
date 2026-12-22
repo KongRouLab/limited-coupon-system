@@ -42,3 +42,5 @@ curl -fsS http://127.0.0.1:8088/api/ready
 | GET /api/me | Authorization: Bearer 加上 JWT | 200，回傳登入者 id |
 
 JWT 有效 15 分鐘。續期憑證每次成功輪替後重新計算 7 天。詳見 [登出和續期的競態條件](docs/登出與續期的競態條件.md)。前端自動續期與登入畫面留在 Phase 8。
+
+持久層採用 [JPA Entity 與 Repository](docs/JPA持久層選型.md)。

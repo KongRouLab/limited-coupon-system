@@ -46,7 +46,7 @@ record AuthController(AuthService service, @Value("${COOKIE_SECURE:true}") boole
     }
 
     private ResponseEntity<?> response(AuthService.Session session) {
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(session.refresh(), Duration.ofDays(7)))
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(session.refresh(), RefreshSession.LIFETIME))
                 .body(Map.of("accessToken", session.access(), "expiresIn", AccessTokens.TTL.toSeconds()));
     }
 

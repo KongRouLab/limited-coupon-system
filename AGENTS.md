@@ -12,6 +12,7 @@
 ## 技術方向
 
 - 後端採 Java、Spring Boot、Maven、PostgreSQL、Flyway、Redis 與 RabbitMQ。版本目標見技術清單。初始化前確認版本可取得且相容，已有專案時先核對建置檔與映像標籤。Spring Boot 4 程式碼須檢查 Jakarta 與 Jackson 3 的相容性。
+- PostgreSQL 存取統一使用 JPA Entity 與 Spring Data Repository。Service 負責業務流程與交易，不直接寫 SQL。優先用衍生查詢與 JPQL，必要的 Native SQL 限於 Repository 並說明原因。Flyway 管理 DDL，Hibernate 僅驗證結構。
 - 前端採 Vue，涵蓋登入、活動、我的優惠券與結帳。元件庫尚未選定。倒數和庫存顯示僅供參考，領取資格與結帳金額由後端判定。
 - 登入採 Argon2id、短效 JWT access token 與 refresh token。從驗證後的身分取得使用者識別碼。避免將密碼、token 或其他機密寫入日誌、版本庫或映像。
 - Docker 容器以非 root 執行。本機 Kubernetes 採多副本，手動部署前核對目標叢集。CI 規劃用 GitHub Actions 跑測試與建置映像。

@@ -6,7 +6,7 @@ import java.util.Base64;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,63 +14,64 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class AuthService {
-    private final JdbcClient db;
+    private final AccountRepository accounts;
+    private final RefreshSessionRepository sessions;
     private final PasswordEncoder passwords;
     private final AccessTokens tokens;
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
 
-    AuthService(JdbcClient db, PasswordEncoder passwords, AccessTokens tokens) {
-        this.db = db;
+    AuthService(AccountRepository accounts, RefreshSessionRepository sessions,
+                PasswordEncoder passwords, AccessTokens tokens) {
+        this.accounts = accounts;
+        this.sessions = sessions;
         this.passwords = passwords;
         this.tokens = tokens;
         dummyHash = passwords.encode(randomToken());
     }
 
-    private record Account(UUID id, String passwordHash) {}
     record Session(String access, String refresh) {}
 
     void register(String email, String password) {
-        int inserted = db.sql("""
-                INSERT INTO coupon.account(id, email, password_hash) VALUES (?, ?, ?)
-                ON CONFLICT (email) DO NOTHING
-                """).params(UUID.randomUUID(), email.toLowerCase(Locale.ROOT), passwords.encode(password)).update();
-        if (inserted == 0) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        var account = new Account(email.toLowerCase(Locale.ROOT), passwords.encode(password));
+        try {
+            accounts.saveAndFlush(account);
+        } catch (DataIntegrityViolationException ex) {
+            // Concurrent signups are arbitrated by PostgreSQL's unique constraint.
+            if (ex.getMostSpecificCause() instanceof java.sql.SQLException sql
+                    && "23505".equals(sql.getSQLState())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+            }
+            throw ex;
+        }
     }
 
     Session login(String email, String password) {
-        var account = db.sql("SELECT id, password_hash FROM coupon.account WHERE email = ?")
-                .param(email.toLowerCase(Locale.ROOT)).query(Account.class).optional();
+        var account = accounts.findByEmail(email.toLowerCase(Locale.ROOT));
         boolean valid = passwords.matches(password, account.map(Account::passwordHash).orElse(dummyHash));
         if (!valid || account.isEmpty()) throw unauthorized();
         UUID id = account.get().id();
         String family = randomToken();
         String refresh = family + "." + randomToken();
-        var session = new Session(tokens.issue(id, Instant.now()), refresh);
-        db.sql("""
-                INSERT INTO coupon.refresh_session(family_hash, token_hash, account_id, expires_at)
-                VALUES (?, ?, ?, now() + interval '168 hours')
-                """).params(hash(family), hash(refresh), id).update();
+        Instant now = Instant.now();
+        var session = new Session(tokens.issue(id, now), refresh);
+        sessions.save(new RefreshSession(hash(family), id, hash(refresh), now));
         return session;
     }
 
     @Transactional
     public Session refresh(String token) {
+        var session = sessions.findByTokenHash(hash(token)).orElseThrow(AuthService::unauthorized);
+        Instant now = Instant.now();
+        if (!session.activeAt(now)) throw unauthorized();
         String next = family(token) + "." + randomToken();
-        // PostgreSQL rechecks the old hash after a competing UPDATE commits.
-        var account = db.sql("""
-                UPDATE coupon.refresh_session
-                SET token_hash = ?, expires_at = now() + interval '168 hours'
-                WHERE token_hash = ? AND expires_at > now() RETURNING account_id
-                """).params(hash(next), hash(token)).query(UUID.class).optional()
-                .orElseThrow(AuthService::unauthorized);
-        return new Session(tokens.issue(account, Instant.now()), next);
+        session.rotate(hash(next), now);
+        return new Session(tokens.issue(session.accountId(), now), next);
     }
 
-    void logout(String token) {
-        // A request sent just before rotation must still revoke this login.
-        db.sql("DELETE FROM coupon.refresh_session WHERE family_hash = ?")
-                .param(hash(family(token))).update();
+    @Transactional
+    public void logout(String token) {
+        sessions.revoke(hash(family(token)));
     }
 
     private static String family(String token) {
