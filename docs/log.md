@@ -119,3 +119,11 @@
 - 目標為 Redis Stream 可靠轉送、RabbitMQ 消費後發券、並行及重投不重複扣庫存，並提供本人結果查詢及人工對帳。使用 RabbitMQ 4.4.1 與 PostgreSQL V4。Spring Boot 4.2.1 的 RabbitMQ 專用 starter 與一般 AMQP starter 不同，已改用專用 starter。
 - Reviewer 指出畸形事件可能使同批合法事件延遲，已單筆隔離並保留 pending。重投測試會等待 RabbitMQ 待處理與未確認數均歸零，另查死信佇列。複審沒有阻斷問題。死信仍可能顯示 QUEUED，對帳只核對數量，維運限制見 [非同步發券](非同步發券.md)。
 - 後端本機單測初次遇到 Mockito 動態載入受限，測試改採介面代理後，./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 29、失敗 0、跳過 0。bash scripts/verify-phase1.sh 最終回傳 0，含 Docker 內 29 項單測、四階段回歸、正式發券、重投不重扣、RabbitMQ 停機恢復、數量對帳與重啟。未實測死信人工重送。
+
+## Phase 6 我的優惠券（進行中）
+
+- 使用者要求持續開發，直到明確要求暫停。重要業務決策仍依專案指引確認。
+- 驗收目標涵蓋查詢本人優惠券、到期邊界、排程不得覆寫已使用狀態和前階段發券回歸。已開始新增本人清單、分頁與到期狀態判斷。待確認票券有效期後，再加入 Flyway 移轉與發券時的到期日設定。
+- 使用者確認優惠券效期採正式發券起算七天。V5 一次回填既有券並新增到期與清單索引。使用者要求本機各階段完成前保留所有 PR，完成後再確認合併。Phase 6 先從已通過 CI 的 Phase 5 分支交付。
+- 票券清單的介面投影在實際有資料時回 500，已改用明確型別的 CouponSummary 建構子投影。分頁測試補 21 張資料後，活動重啟檢查也改為直接查 fixture ID，避免依賴第一頁。
+- 最終 Docker 建置含 35 項後端單測，0 失敗、0 跳過。bash scripts/verify-phase1.sh 成功，含跨階段回歸、V5 回填、七天效期、帳號隔離、20+1 分頁及排程重跑保留 USED。獨立 Reviewer 已複審。

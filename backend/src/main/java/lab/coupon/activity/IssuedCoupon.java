@@ -1,12 +1,15 @@
 package lab.coupon.activity;
 
 import jakarta.persistence.*;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(schema = "coupon", name = "issued_coupon")
 class IssuedCoupon {
+    private static final Duration VALIDITY = Duration.ofDays(7);
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -23,6 +26,13 @@ class IssuedCoupon {
     @Column(name = "issued_at", nullable = false, updatable = false)
     private Instant issuedAt;
 
+    @Column(name = "expires_at", nullable = false, updatable = false)
+    private Instant expiresAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private CouponStatus status = CouponStatus.UNUSED;
+
     protected IssuedCoupon() {}
 
     IssuedCoupon(UUID activityId, UUID accountId, String streamEventId, Instant issuedAt) {
@@ -30,7 +40,9 @@ class IssuedCoupon {
         this.accountId = accountId;
         this.streamEventId = streamEventId;
         this.issuedAt = issuedAt;
+        this.expiresAt = issuedAt.plus(VALIDITY);
     }
 
+    Instant expiresAt() { return expiresAt; }
     String streamEventId() { return streamEventId; }
 }
