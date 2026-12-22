@@ -106,3 +106,13 @@ kubectl --kubeconfig "$COUPON_KUBECONFIG" --context kind-coupon-phase9 -n coupon
 ```
 
 在有 Docker Compose、curl、jq、Python 3 與 OpenSSL 的環境執行 `bash scripts/load-test.sh`，預設讓 40 個帳號競爭 10 張券，並核對正式發券、兩邊庫存與佇列。
+
+```bash
+# 300 個帳號競爭 10 張券
+LOAD_ACCOUNTS=300 bash scripts/load-test.sh
+
+# 每秒 5 筆、持續 60 秒，預設 330 張庫存
+LOAD_RATE=5 LOAD_SECONDS=60 bash scripts/load-test.sh
+```
+
+持續發券模式每筆請求使用不同帳號，帳號數由速率乘以秒數決定。庫存須大於該數量，預設多留 30 張。腳本會記錄 PostgreSQL 活躍連線、已發券筆數與 Redis Stream 長度的採樣，並在佇列清空後核對兩邊的剩餘庫存。
