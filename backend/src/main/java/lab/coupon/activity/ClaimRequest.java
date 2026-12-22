@@ -12,9 +12,13 @@ record ClaimRequest(UUID activityId, UUID accountId, String idempotencyKey) {
         if (key == null || !KEY.matcher(key).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Idempotency-Key");
         }
+        return new ClaimRequest(activityId, accountFromSubject(subject), key);
+    }
+
+    static UUID accountFromSubject(String subject) {
         try {
             // 帳號由 Spring Security 驗證後的 JWT subject 提供。
-            return new ClaimRequest(activityId, UUID.fromString(subject), key);
+            return UUID.fromString(subject);
         } catch (IllegalArgumentException | NullPointerException invalidSubject) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid account subject");
         }

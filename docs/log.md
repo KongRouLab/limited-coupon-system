@@ -112,3 +112,10 @@
 
 - 將先前的型別調整一併提交。Java、Redis Lua 與整合腳本的說明性英文註解已改成繁體中文，並補充列鎖、Cookie 續期、庫存初始化、限流及 Lua 寫入失敗的處理原因。
 - 後端單元測試 26 項通過，0 失敗、0 跳過。Python 語法與 git diff --check 通過，Reviewer 複審未發現阻斷問題。
+
+## Phase 5 非同步發券
+
+- 使用者確認 PR #4 通過 CI 後合併，已合併至 main（4a0bfbd）。對帳只回報差異，暫停中的活動須經人工核對才能恢復。專案改為沿用同一位 Reviewer，歷次結論見 [審查交接](reviewer.md)。
+- 目標為 Redis Stream 可靠轉送、RabbitMQ 消費後發券、並行及重投不重複扣庫存，並提供本人結果查詢及人工對帳。使用 RabbitMQ 4.4.1 與 PostgreSQL V4。Spring Boot 4.2.1 的 RabbitMQ 專用 starter 與一般 AMQP starter 不同，已改用專用 starter。
+- Reviewer 指出畸形事件可能使同批合法事件延遲，已單筆隔離並保留 pending。重投測試會等待 RabbitMQ 待處理與未確認數均歸零，另查死信佇列。複審沒有阻斷問題。死信仍可能顯示 QUEUED，對帳只核對數量，維運限制見 [非同步發券](非同步發券.md)。
+- 後端本機單測初次遇到 Mockito 動態載入受限，測試改採介面代理後，./mvnw -o -Daether.syncContext.named.factory=rwlock-local test 通過 29、失敗 0、跳過 0。bash scripts/verify-phase1.sh 最終回傳 0，含 Docker 內 29 項單測、四階段回歸、正式發券、重投不重扣、RabbitMQ 停機恢復、數量對帳與重啟。未實測死信人工重送。
