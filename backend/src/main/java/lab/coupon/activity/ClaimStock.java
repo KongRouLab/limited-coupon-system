@@ -1,6 +1,9 @@
 package lab.coupon.activity;
 
 import java.time.Instant;
+import java.util.Objects;
+import lab.coupon.observability.RequestTrace;
+import org.slf4j.MDC;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.core.io.ClassPathResource;
@@ -27,7 +30,7 @@ record ClaimStock(StringRedisTemplate redis) {
         return redis.execute(CLAIM, List.of(ActivityStock.key(activity.id()), prefix + "claims", prefix + "events"),
                 request.accountId().toString(), request.idempotencyKey(), request.activityId().toString(),
                 micros(activity.startsAt()), micros(activity.endsAt()), Integer.toString(activity.total()),
-                activity.state().name());
+                activity.state().name(), Objects.toString(MDC.get(RequestTrace.FIELD), ""));
     }
 
     static String prefix(UUID id) {

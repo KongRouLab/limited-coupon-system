@@ -82,7 +82,7 @@ class ClaimRelay {
                 log.warn("Invalid claim event in stream {} at {}", key, record.getId());
                 continue;
             }
-            publisher.publish(event);
+            publisher.publish(event, record.getValue().get("traceId"));
             // 只確認已轉送的事件，保留 Stream entry 供原本的重送與完整性檢查。
             stream.acknowledge(key, GROUP, record.getId());
         }
