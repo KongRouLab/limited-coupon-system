@@ -1,0 +1,56 @@
+# 開發紀錄
+
+[開發計畫](開發計畫.md)
+
+## 2026-12-22 階段 0 規劃
+
+- 目標：將技術清單拆成可驗收的開發階段，保留日後整理 Wiki 的依據。
+- 變更：更新 AGENTS.md，建立開發計畫、本紀錄及 docs/reviewer.md。
+- 已確認：主代理執行開發，每階段測試、獨立審查並回報，重要決策先詢問使用者。
+- 待確認：架構、GitHub 目標與交付方式。
+- 單元測試：不適用。目前只有文件與設定，尚無應用程式或測試框架。
+- 靜態檢查：Python pathlib 與 re 核對 5 個相對連結及階段 0 至 10 的順序，均通過。
+- 審查：獨立 reviewer 未發現重大問題，已依建議補上狀態與結果。工作區限制建立 .codex 目錄，改由主代理每階段啟動子代理並指定讀取 docs/reviewer.md。
+- 狀態：階段 0 文件規劃完成。尚未驗證 Obsidian 顯示，尚未推送。下一步為確認架構與交付方式後建立骨架。
+
+## 後續階段紀錄格式
+
+在本節前依時間追加，保留先前結果。
+
+- 日期、階段、狀態、目標與驗收條件
+- 完成內容、相關檔案、需求摘要與 AI 方案修正
+- 決策、使用者確認結果、理由與取捨
+- 測試環境、指令、通過／失敗／跳過數及其他驗證證據
+- Reviewer 發現、修正、複審與剩餘風險
+- 提交或 PR 連結、待決事項與下一步
+
+## 2026-12-22 階段 1 基礎建設（進行中）
+
+- 依使用者同意繼續，採推薦的模組化單體、Vue 3 + TypeScript、私有 monorepo、階段確認制與教學型 Wiki。
+- 驗收目標：前後端單測及建置、PostgreSQL 空庫遷移、本機啟動、CI 與 PR。
+- 變更：新增 backend、frontend、compose.yml、GitHub Actions、README。Vue 首頁透過 Nginx 呼叫 /api/ready，檢查 V1 建立的 coupon schema。
+- 正式驗證受阻：本機 JDK 26，未快取 Spring Boot 4.2.1。Maven Central 和 npm DNS 解析失敗。npm install 無法產生鎖檔，npm test、npm run build 缺少 Vitest、vue-tsc，兩個前端案例均未執行。
+- 離線補充驗證：在 backend 以 sed 's/4.2.1/4.2.0/' pom.xml > offline.local 產生暫存 POM，執行 ./mvnw -o -Daether.syncContext.named.factory=rwlock-local -f offline.local -Dmaven-jar-plugin.version=3.4.2 package。預設打包外掛缺依賴，改用快取版後 3 通過、0 失敗、0 跳過，打包成功。已移除暫存 POM。正式版本未變更。
+- Docker Compose config -q 通過，Docker daemon 無法連線。離線 JAR 啟動至 Flyway 連線遭環境拒絕，未驗證遷移、瀏覽器及重啟。
+- 審查：角色與 schema 同名可能使重啟後遷移歷史表位置改變。已固定 public 並加入 CI 重啟檢查，重跑離線測試及打包通過，獨立 reviewer 複審通過。
+- 已建立 [私有專案](https://github.com/KongRouLab/High-Concurrency-System)。本機 .git 寫入受限，GitHub 連接器讀取 main 回傳 404。待完成遠端交付及正式驗證後再結案。
+
+### 前端依賴安裝後複驗
+
+- 使用者完成安裝並產生 package-lock.json，Docker 建置與 README 改用 npm ci。
+- frontend 執行 npm test，Vitest 3.2.7 通過 2、失敗 0、跳過 0。涵蓋連線失敗後重試及服務未就緒。Axios 使用模擬回應。
+- npm run build 通過 vue-tsc 型別檢查與 Vite 7.3.8 正式建置。npm run dev -- --host 127.0.0.1 因 listen EPERM 無法監聽 5173，尚未驗證瀏覽器與實際後端連線。
+- npm ci --dry-run --offline --ignore-scripts 解析通過。Reviewer 複審鎖檔、Dockerfile 和 README，未發現阻斷問題。Docker 尚未連線，後端 4.2.1 仍缺快取，GitHub 讀取 main 仍回傳 404。
+
+### 乾淨安裝與整合驗證腳本
+
+- 在空白暫存目錄複製前端原始碼與鎖檔，npm ci --offline --no-audit --no-fund 安裝 201 個套件，npm test 通過 2、失敗 0、跳過 0，npm run build 成功。npm 提示測試工具間接依賴 glob 13.0.7 及 whatwg-encoding 已棄用，尚未執行線上稽核。
+- GitHub Actions 與本機共用 [驗證腳本](../scripts/verify-phase1.sh)。Reviewer 建議避免與展示環境的 8088 埠衝突，已改用動態埠與獨立測試資料卷。
+- bash -n、docker compose config 通過。以模擬 Docker 與 HTTP 回應檢查 V1 成功紀錄為 1、0、2 筆時的結果與清理流程，3 個情境均符合預期。
+- bash scripts/verify-phase1.sh 在 docker info 遭 socket 權限拒絕，未實際啟動容器。Maven Central DNS 解析仍失敗，GitHub 讀取 main 回傳 404。Phase 1 尚待驗收。
+
+### Phase 1 正式環境設定驗證
+
+- 權限調整後執行 bash scripts/verify-phase1.sh，回傳 0。Docker 以 Java 25、Spring Boot 4.2.1 和 Node 24 建置前後端映像，建置流程包含後端 3 項及前端 2 項單測，兩個建置均通過。
+- PostgreSQL 19 空庫啟動成功，經 Nginx 取得首頁與 /api/ready 回應。保留資料卷重啟後端前後均查得 V1 成功紀錄 1 筆。測試容器、網路與資料卷均已清除。HTTP 檢查未涵蓋瀏覽器畫面。
+- 已讀取 GitHub main，交付分支為 feature/phase-1-foundation。遠端 CI 結果以 PR 檢查為準。
