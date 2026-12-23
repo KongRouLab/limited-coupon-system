@@ -47,4 +47,4 @@ python3 scripts/check-checkout.py "$base" "$project"
 compose restart backend
 verify_ready
 python3 scripts/check-activity.py "$base" "$project" restarted
-echo "Phase 1 through 7 checks passed"
+echo "Phase 1 through 7 and Phase 11 checks passed"

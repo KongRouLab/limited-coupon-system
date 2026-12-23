@@ -1,12 +1,12 @@
 package lab.coupon;
 
 import com.zaxxer.hikari.HikariConfig;
+import java.io.IOException;
+import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.PropertiesLoaderUtils;
 import org.springframework.util.PropertyPlaceholderHelper;
-import java.io.IOException;
-import java.util.Properties;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PoolConfigTest {

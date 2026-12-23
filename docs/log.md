@@ -135,9 +135,85 @@
 - 後端單元測試 40 項通過，0 失敗、0 跳過。bash scripts/verify-phase1.sh 通過，涵蓋商品讀價、同券並行核銷、同鍵重送、建單失敗回滾與前階段回歸。
 - 使用者要求本機提交 Phase 7，暫停 Phase 8。Phase 8 草稿留在暫存目錄。
 
-## Phase 8 Vue 前端整合（進行中）
+## Phase 8 Vue 前端整合
 
 - 使用者確認恢復開發。驗收涵蓋註冊登入、續期、活動倒數與領券結果、本人票券、商品與結帳。前端沿用既有 Vue、Vite、Axios 與部署架構。
 - 完成 Vue 登入、註冊、單次共享續期、活動倒數、領券排隊與成功狀態、我的優惠券、商品及結帳。原就緒頁保留在 /health。
 - Reviewer 發現切換頁面會遺失結帳冪等鍵，以及較晚的成功回應可能移除下一次結帳的鍵。改按帳號與購物內容在 sessionStorage 保存未確認的鍵，成功時比對原鍵才清除。獨立 Reviewer 複審通過。
 - frontend 執行 npm test，8 項通過、0 失敗、0 跳過；npm run build 通過。Docker 測試環境以 Firefox 實際操作註冊登入、領券排隊轉已領取、本人券、折抵到零元、核銷後已使用、重新整理恢復登入與登出。未測其他瀏覽器及多分頁同時續期。
+
+- 本機提交 `32ff7a3`。階段 9–10 透過相依分支延續，PR 等使用者確認後合併。
+
+## Phase 9 部署、可觀測性與壓測
+
+- 目標為本機雙副本受理、正式發券與對帳一致，並可透過請求識別碼查到非同步消費。使用者確認建立專用 `coupon-phase9` kind 叢集。
+- Actuator 管理埠 8081 提供探針與結果計數。ECS 日誌的 trace ID 從 HTTP 傳入 Redis Stream 與 RabbitMQ，保留舊事件的相容路徑。
+- Reviewer 指出串行重送、資料庫基準混入註冊登入，以及未等待佇列清空。修正後使用 k6 批次並行重送、準備完帳號才採樣，並檢查 Redis 與 RabbitMQ 在途狀態。初跑遇到副本啟動時 502，改待所有副本就緒後才送流量。
+- `bash scripts/load-test.sh` 通過。雙副本 40 帳號、10 張券，首次請求 10 筆受理、30 筆售罄。40 次並行重送均取得原事件。80 項檢查通過，p95 1.83 秒。正式發券 10 張且分屬 10 個帳號，Redis 與資料庫餘量皆 0，佇列清空。資料庫採樣與限制見 [部署與壓測](部署與壓測.md)。
+- 後端 Maven `test` 通過 40、失敗 0、跳過 0，`-Dtest=ActivityStockIT,ClaimStockIT test` 通過 7、失敗 0、跳過 0。前端 `npm test` 通過 8、失敗 0、跳過 0，`npm run build` 成功。`bash scripts/verify-phase1.sh` 通過，含跨階段回歸、匿名監控拒絕、探針與 trace 串接。
+- `bash scripts/deploy-kind.sh` 複跑成功，backend 2/2、web 1/1，三個 PVC 維持 Bound。 `python3 scripts/check-kind.py` 通過，兩個 Pod 同時請求只發 1 張，Redis 與 PostgreSQL 餘量皆 0。常駐 UID 分別為後端 10001、前端 101、三個依賴 999。官方相依映像入口使用自身啟動流程。
+- 現有審查代理無法沿用時由接任 Reviewer 讀取審查交接並複審，原三項問題均已修正。管理端點保留在內部網路，指標須有有效應用 JWT。未測長時間壓測或跨節點高可用。
+
+## Phase 10 本機展示與交付
+
+- 目標為可重現的展示步驟、串接模組與驗證證據的 Obsidian Wiki，以及依階段送審。README 補上展示資料與註冊到結帳流程，Wiki 從 [首頁](首頁.md) 串起架構、模組、部署、測試和開發歷程。
+- 獨立 Compose 空庫回歸通過。kind 重部署後，`python3 scripts/check-kind.py` 使用新帳號跑完登入、雙 Pod 同鍵領券、本人票券、80 元商品折抵至 0 元以及核銷後 USED。本次以 HTTP 驗證，Firefox 實測證據沿用階段 8 的紀錄。
+- 本階段全套單測隨階段 9 一併執行。Maven 40 項、Vitest 8 項、Testcontainers Redis 7 項通過，失敗和跳過均為 0，前端正式建置成功。
+- Reviewer 複審重部署與結帳斷言。以 `git check-ignore -v .coupon-kind.local` 確認既有 `*.local` 規則會忽略本機 kubeconfig。未開啟 Obsidian 實測畫面。
+- 使用者確認 Wiki 留本機，GitHub 按階段開相依 PR。既有 [PR #5](https://github.com/KongRouLab/High-Concurrency-System/pull/5) 保留，依序新增 [PR #6](https://github.com/KongRouLab/High-Concurrency-System/pull/6)、[PR #7](https://github.com/KongRouLab/High-Concurrency-System/pull/7)、[PR #8](https://github.com/KongRouLab/High-Concurrency-System/pull/8)、[PR #9](https://github.com/KongRouLab/High-Concurrency-System/pull/9)、[PR #10](https://github.com/KongRouLab/High-Concurrency-System/pull/10)。合併待使用者確認。
+- PR #6–#10 的 GitHub Actions `pull_request` 驗證均成功。最後核對 65 個 Markdown 相對連結及 `git diff --check` 均通過。
+
+## 壓測補測與架構頁更新
+
+- 目標為量測 300 帳號的搶券尖峰與有庫存餘裕的固定速率發券。沿用既有 3 秒 p95 門檻，延遲超標時仍完成佇列及庫存對帳並保留 k6 退出碼。
+- 首輪 300 帳號測試與 kind 共用 Docker 資源，k6 的 340 項功能檢查通過，首次領券 p95 為 4.23 秒。舊腳本於門檻失敗後提前結束，這一輪未完成跨儲存對帳。
+- 停止 kind 後以 `LOAD_ACCOUNTS=300 bash scripts/load-test.sh` 重跑。Docker 為 Linux/aarch64、8 vCPU、約 3.82 GiB，使用 2 個後端副本、10 張庫存。300 筆首次請求有 10 筆受理、290 筆售罄，40 筆並行重送均取得原事件。340 項 k6 檢查均通過。首次領券 p95 為 3.11 秒，p99 為 3.18 秒，超過門檻，k6 退出碼 99。
+- 重跑後確認 10 張券分屬 10 個帳號、保留 10 筆 Stream 事件、Redis 和 PostgreSQL 餘量均為 0，主佇列與死信佇列清空。偵測 k6 結束至核對清空 2 秒。兩個後端分別記錄 31 與 19 筆 QUEUED，包含同鍵重送。
+- PostgreSQL 尖峰前後累積快照為提交 1033 → 1437、tuple insert 1151 → 1170、tuple update 52 → 55、區塊讀取 531 → 536、快取命中 26526 → 32240。差值包含背景交易及統計延遲。
+- 持續測試首輪發現 k6 在結束邊界多排一輪，額外請求以缺少帳號憑證回 401。只對備妥帳號送出請求，並加入 HTTP 請求總數與失敗率門檻。Reviewer 核對兩模式的請求計數與保留事件、佇列清空指標。
+- 修正後 `LOAD_RATE=5 bash scripts/load-test.sh` 回傳 0。60 秒內 300 筆受理、0 筆失敗，p95 237.58 毫秒、p99 393.08 毫秒。300 個帳號各收到一張，Redis 與 PostgreSQL 各剩 30 張。偵測 k6 結束至核對佇列清空 2 秒。
+- 更新 README、架構頁及本機壓測筆記。Bash、k6 JavaScript 語法、無效參數、架構頁相對連結和 jsdom 互動驗證通過。這次改動集中在壓測和文件，後端與前端應用未修改。
+
+## Phase 11 管理後台（本機驗證）
+
+- 目標為會員與管理員權限隔離、活動草稿與發布、發券概況與操作紀錄，以及商品新增、查詢、編輯、上下架。
+- 驗收涵蓋管理 API 拒絕未登入與會員、撤權即時生效、草稿不可領取、重複發布不改庫存、下架與改價在核銷前阻擋新結帳、舊訂單重送保留成交金額。
+- 依確認的第一版方案沿用 Vue 與 Spring Boot。V7 將原有帳號設為會員、活動設為已發布、商品設為已上架。每筆管理請求重新查角色，公開註冊固定為會員。管理員建立方式見 [README](../README.md)。
+- 活動草稿編輯與發布共用列鎖，發布不寫 Redis。商品下架保留訂單外鍵，結帳先處理重送，再按 SKU 鎖定商品比對價格與上架狀態。Vue 傳送預期單價，舊版請求省略時採資料庫單價。
+- Reviewer 指出時間精度與登出期間續期競態，已將活動時間統一到微秒，等待登出並停用導覽。首次 Compose 驗證只查第一頁而漏掉舊日期活動，改逐頁依 UUID 核對，複審通過。
+- 後端 ./mvnw -B test 通過 42 項，./mvnw -B -Dtest=ActivityStockIT,ClaimStockIT test 通過 7 項。前端 npm test 通過 9 項。三組均為 0 失敗、0 跳過。npm run build、bash scripts/verify-phase1.sh 重跑及 git diff --check 通過，測試容器和資料卷已清理，Docker Desktop 已關閉。
+- Vue 驗證涵蓋 jsdom 元件及正式建置，尚未以真實瀏覽器跑後台流程或互動式建立管理員。Redis 中斷時活動管理清單會回 503。後續可補瀏覽器驗收。
+
+### Phase 11 延伸提案｜管理員初始化與帳號管理（待決策）
+
+目前公開註冊固定建立 `MEMBER`，維運人員透過 [本機腳本](../scripts/create-admin.py) 建立 `ADMIN`。希望日常新增管理員能直接在後台完成。
+
+- 首次建立管理員可沿用腳本、由 Spring Boot 啟動時初始化，或提供受保護的首次安裝頁。
+- 建議啟動時由 `ApplicationRunner` 透過環境變數或 Kubernetes Secret 取得初始憑證，建立首位 `SUPER_ADMIN`。後續由該角色在後台建立管理員、調整權限或停用帳號，`ADMIN` 負責商品、活動及查閱操作紀錄。
+- 待確認首次初始化方式、是否採三角色、既有管理員如何銜接，以及管理帳號能否領券與結帳。
+- 若採用此方案，須驗證多副本同時啟動只初始化一次、重新部署不覆寫密碼、並行停用或降權後仍保留至少一位有效的超級管理員，並記錄所有權限異動。
+
+## R0–R8 維護性重構
+
+依 [階段目標及驗收](開發計畫.md#維護性重構-r0r8) 開始。保留工作區既有後台功能，使用者已確認採模組內分層、Repository 作為 DAO、統一例外映射及 ArchUnit。本機驗證，尚不合併。
+- R0：後端 Maven clean test 42 項、ActivityStockIT 與 ClaimStockIT 7 項全過，失敗、錯誤、跳過皆 0。Java 26 編譯目標 25。
+- R1：協作、開發與審查文件補充分層責任及驗收條件，純文件無單元測試。
+- R2：移出帳號查詢、就緒檢查與操作紀錄。帳號列鎖與操作紀錄寫入強制加入呼叫端交易。Maven 離線 clean test 42 全過，Reviewer 核對鎖順序及交易，無阻擋事項。
+- R3：分離 product 與 checkout，改以商品快照與 CheckoutCommand 傳遞資料。Maven 離線 clean -Dtest=CheckoutTest test 4 全過。資料庫並行驗證留到 R8。
+- R3 複核：Reviewer 確認鎖序與價格驗證，建議 R6 移出訂單 View。
+- R4：拆分 activity、claim、coupon，修正 JPQL 投影完整名稱。Maven 離線 clean test 42 全過。Reviewer 指出活動實體跨模組可寫，排入 R6。
+- R5：隔離查詢狀態、Redis 收據、訊息設定與排程入口。Maven 離線 clean -Dtest=ClaimStockIT,ActivityStockIT,CouponIssuerTest,CouponStatusTest test 16 全過，包含新增的真實 Redis 狀態查驗。
+- R5 審查確認先發布成功再確認來源事件。依建議補畸形收據、錯誤型別及已發券優先的驗證。
+- R6：業務例外集中映射，保留商品異動的 409 錯誤碼。Maven 離線 clean test 42 全過。依 Reviewer 建議拆出 View、LockedStock、ClaimWindow，JWT subject 改由 Controller 解析。ApiExceptionHandlerTest、ClaimStockIT、CouponIssuerTest、ClaimServiceTest 16 全過。
+- R7：ArchUnit 1.4.1 僅為測試依賴。初次架構與請求測試 8 全過，但本機 JDK 26 的類別版本造成外部類別解析警告。改為只匯入編譯目標 25 的專案類別，保留直接依賴檢查。
+- R7 複驗：架構與請求測試 8 全過，無 JDK 類別版本警告。Reviewer 提醒領券直接引用活動的 Redis 存取類別，因此鍵名集中至 ActivityKeys 並禁止跨模組引用 redis。
+- R8 首輪：全套 Maven 58 項通過。隔離 Compose 首次啟動 RabbitMQ 讀取 Erlang cookie 遇到 eacces，API 測試尚未開始。映像入口以 gosu 切換使用者，健康檢查原本直接啟動診斷程序。為避免首次建立檔案的權限競態，診斷也採 rabbitmq 帳號。未改現有資料卷。
+- R8 最終驗證：在 backend 執行 `./mvnw -B -o clean -Dtest='*Test,*IT' test`，44 項單元、5 項架構、9 項 Redis 整合共 58 項通過。本文各次通過的 Maven 測試失敗、錯誤與跳過皆 0，重跑不累計。
+- 根目錄執行 `bash scripts/verify-phase1.sh` 第二輪結束碼 0。Java 25 映像建置的 49 項測試全過。Phase 1–7 與 11 的登入續期、活動、重複轉送、RabbitMQ 停機恢復、票券隔離與過期、同券並行核銷、訂單重送與回滾、管理操作及後端重啟均通過。腳本清理了本次測試容器、網路及資料卷。
+- Reviewer 複核修正後的跨模組限制、健康檢查及分層文件，未發現阻擋事項。已核對 Markdown 相對路徑、Java package 路徑、原始檔搬移完整性與 git diff --check。未重新執行瀏覽器、Kubernetes 或 k6 壓測。後續新增功能依 [後端分層與維護](後端分層.md) 實作及審查。
+
+## README 導覽整理
+
+目標是讓首次使用者依序完成啟動、載入活動與結帳，再按需查找後台、API、測試及部署。驗收包含保留原有指令與連結、排除過時資訊及區分 Compose 與 kind 的生命週期。
+
+調整 README 導覽與 API 速查表，移除後台尚未實作的舊說明。依 Reviewer 建議補列 curl 和 OpenSSL。純文件改動，單元測試不適用。4 段指令經 bash -n 驗證並與原有指令比對，7 個頁內錨點及專案文件 91 個相對路徑通過檢查。未啟動服務或執行部署。

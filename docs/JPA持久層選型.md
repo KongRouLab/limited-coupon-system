@@ -4,16 +4,16 @@
 
 ## 從登入追到資料表
 
-1. [AuthService.login](../backend/src/main/java/lab/coupon/auth/AuthService.java) 把 Email 轉成小寫，再呼叫 accounts.findByEmail。
-2. [AccountRepository](../backend/src/main/java/lab/coupon/auth/AccountRepository.java) 以方法名稱描述查詢。Spring Data 依 [Account](../backend/src/main/java/lab/coupon/auth/Account.java) 的 email 欄位查詢 coupon.account。
-3. 密碼驗證通過後，Service 建立 [RefreshSession](../backend/src/main/java/lab/coupon/auth/RefreshSession.java)。只保存帳號 UUID，續期核對憑證時無須載入帳號的密碼雜湊。
+1. [AuthService.login](../backend/src/main/java/lab/coupon/auth/service/AuthService.java) 把 Email 轉成小寫，再呼叫 accounts.findByEmail。
+2. [AccountRepository](../backend/src/main/java/lab/coupon/auth/repository/AccountRepository.java) 以方法名稱描述查詢。Spring Data 依 [Account](../backend/src/main/java/lab/coupon/auth/entity/Account.java) 的 email 欄位查詢 coupon.account。
+3. 密碼驗證通過後，Service 建立 [RefreshSession](../backend/src/main/java/lab/coupon/auth/entity/RefreshSession.java)。只保存帳號 UUID，續期核對憑證時無須載入帳號的密碼雜湊。
 4. [Flyway V2](../backend/src/main/resources/db/migration/V2__accounts_and_sessions.sql) 保留外鍵和唯一約束。Hibernate 啟動時驗證映射，資料表變更仍透過 migration 完成。
 
 ## 兩個並行請求如何避免衝突？
 
 **同時註冊**。先查再寫會讓兩個請求都認為 Email 尚未使用。由資料庫唯一約束決定哪一筆成功，saveAndFlush 讓衝突在註冊流程中回報。測試要求一次 201、一次 409。
 
-**同時續期**。先前以 PostgreSQL UPDATE RETURNING 一次更新並取回帳號。改成 JPA 後，單靠 find 再 save 仍會有競態。[RefreshSessionRepository](../backend/src/main/java/lab/coupon/auth/RefreshSessionRepository.java) 使用以下宣告。
+**同時續期**。先前以 PostgreSQL UPDATE RETURNING 一次更新並取回帳號。改成 JPA 後，單靠 find 再 save 仍會有競態。[RefreshSessionRepository](../backend/src/main/java/lab/coupon/auth/repository/RefreshSessionRepository.java) 使用以下宣告。
 
 ```java
 @Lock(LockModeType.PESSIMISTIC_WRITE)

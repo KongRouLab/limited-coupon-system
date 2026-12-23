@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import axios from 'axios'
 import { computed, onMounted, ref } from 'vue'
 import { activeAccount, authenticated, describeError } from './session'
 import { checkoutRetry } from './checkoutRetry'
@@ -59,7 +60,8 @@ async function checkout() {
   result.value = null
   error.value = ''
   try {
-    const payload = { items: cart.value.map(item => ({ sku: item.product.sku, quantity: item.quantity })),
+    const payload = { items: cart.value.map(item => ({ sku: item.product.sku, quantity: item.quantity,
+      expectedUnitPriceTwd: item.product.unitPriceTwd })),
       couponId: couponId.value || null }
     const retry = checkoutRetry(activeAccount(), payload)
     result.value = await authenticated<Order>({
@@ -70,7 +72,13 @@ async function checkout() {
     couponId.value = ''
     try { await loadCoupons() } catch { error.value = '訂單已成立，暫時無法更新票券清單。' }
   } catch (failure) {
-    error.value = describeError(failure)
+    if (axios.isAxiosError(failure) && failure.response?.data?.code === 'CATALOG_CHANGED') {
+      selected.value = {}
+      error.value = '商品已改價或下架，請依最新價格重新選擇商品並確認結帳。'
+      await loadProducts()
+    } else {
+      error.value = describeError(failure)
+    }
   } finally {
     busy.value = false
   }

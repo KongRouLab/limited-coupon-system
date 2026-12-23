@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import ActivityPanel from './ActivityPanel.vue'
 import CheckoutPanel from './CheckoutPanel.vue'
 import MyCouponsPanel from './MyCouponsPanel.vue'
-import { describeError, refreshSession, signIn, signedIn, signOut } from './session'
+import { authenticated, describeError, refreshSession, signIn, signedIn, signOut } from './session'
 import './dashboard.css'
 
 type Tab = 'activities' | 'coupons' | 'checkout'
@@ -20,8 +20,18 @@ const registering = ref(false)
 const busy = ref(false)
 const message = ref('')
 
+const admin = ref(false)
+async function identify() {
+  admin.value = false
+  if (signedIn.value) {
+    const account = await authenticated<{ role: string }>({ url: '/me' })
+    admin.value = account.role === 'ADMIN'
+  }
+}
+
 onMounted(async () => {
-  await refreshSession()
+  if (!signedIn.value) await refreshSession()
+  try { await identify() } catch (error) { message.value = describeError(error) }
   restoring.value = false
 })
 
@@ -32,6 +42,7 @@ async function submit() {
   try {
     await signIn(email.value, password.value, registering.value)
     password.value = ''
+    await identify()
     tab.value = 'activities'
   } catch (error) {
     message.value = describeError(error)
@@ -55,6 +66,7 @@ async function logout() {
       <nav v-if="signedIn" aria-label="主要功能">
         <button v-for="entry in tabs" :key="entry.id" type="button"
           :aria-current="tab === entry.id ? 'page' : undefined" @click="tab = entry.id">{{ entry.label }}</button>
+        <RouterLink v-if="admin" to="/admin">管理後台</RouterLink>
       </nav>
       <button v-if="signedIn" class="secondary" :disabled="busy" @click="logout">登出</button>
     </header>

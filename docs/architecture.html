@@ -13,7 +13,7 @@
 <main>
 <header>
 <h1>限量優惠券系統架構</h1>
-<p>Phase 1–8 · 從登入、搶券到結帳</p>
+<p>從 Redis 原子預扣、非同步發券到交易內核銷</p>
 </header>
 <section aria-labelledby="overview">
 <h2 id="overview">請求從哪裡進來？</h2>
@@ -22,7 +22,7 @@
 <span class="node">Nginx</span><span class="arrow" aria-hidden="true">→</span>
 <span class="node">Spring Boot</span>
 </div>
-<p>Nginx 提供 Vue 靜態檔，並轉送 <code>/api</code> 請求。後端是單一 Spring Boot 應用，身分、活動與結帳依模組組織。Docker Compose 同時啟動 Redis、RabbitMQ 和 PostgreSQL。</p>
+<p>Nginx 提供 Vue 靜態檔，並轉送 <code>/api</code> 請求。Spring Boot 採模組化單體，同一應用可執行多個副本。kind 透過 Kubernetes Service 將流量送往兩個後端 Pod，兩者共用 Redis、RabbitMQ 和 PostgreSQL。</p>
 <div class="grid">
 <article><h3>Redis</h3><p>限流、即時庫存、預扣防重與待轉送事件。</p></article>
 <article><h3>RabbitMQ</h3><p>承接發券訊息，讓後端依消費速度落庫。</p></article>
@@ -34,13 +34,13 @@
 <details open><summary>1. 登入與身分驗證</summary>
 <p><code>POST /api/auth/login</code> 查詢 PostgreSQL 並比對 Argon2id 密碼雜湊。登入成功取得 15 分鐘的 Access JWT，以及 HttpOnly Cookie 裡的 7 天 Refresh Token。受保護的 API 從驗證後的 JWT 取得帳號，續期時會輪替 Refresh Token。<a href="登出與續期的競態條件.md">續期與登出設計</a></p></details>
 <details><summary>2. 查活動與初始化庫存</summary>
-<p><code>GET /api/activities</code> 從 PostgreSQL 分頁讀取活動，向 Redis 批次讀取庫存。首次查詢新活動時，後端用 PostgreSQL 列鎖與 Redis <code>SET NX</code> 建立庫存。已初始化的庫存若遺失，該活動暫停等待對帳。<a href="活動庫存初始化.md">庫存初始化</a></p></details>
+<p><code>GET /api/activities</code> 從 PostgreSQL 分頁讀取活動，向 Redis 批次讀取庫存。首次查詢已開始的新活動或收到該活動的領券請求時，後端用 PostgreSQL 列鎖與 Redis <code>SET NX</code> 協調初始化。已初始化的庫存若遺失，該活動暫停等待對帳。<a href="活動庫存初始化.md">庫存初始化</a></p></details>
 <details><summary>3. 領券預扣與防重</summary>
 <p><code>POST /api/activities/{id}/claims</code> 先限流，預設每帳號每活動 10 秒 5 次。Redis Lua 在一次執行中預扣、記錄領取者及寫入活動 Stream。同鍵重送取得原事件 ID。<code>202 QUEUED</code> 表示已受理預扣。<a href="領券預扣.md">預扣與冪等</a></p></details>
 <details><summary>4. RabbitMQ 轉送與正式發券</summary>
 <p><strong>Redis Stream → RabbitMQ → PostgreSQL</strong>。發布獲確認且無退回才確認 Stream；消費端等資料庫交易提交才確認 RabbitMQ。遇到中斷可以重送，資料庫唯一約束確保同帳號同活動最多一張券。<code>GET /api/activities/{id}/claims/me</code> 查到正式紀錄才回 <code>ISSUED</code>。<a href="非同步發券.md">發券與對帳</a></p></details>
 <details><summary>5. 我的優惠券與到期排程</summary>
-<p><code>GET /api/coupons/me</code> 每頁查本人 20 張券。效期從正式發券起算 168 小時，查詢當下即可辨識到期。排程只更新仍未使用的過期券，已核銷的券保留 <code>USED</code>。<a href="我的優惠券.md">票券狀態</a></p></details>
+<p><code>GET /api/coupons/me</code> 每頁最多查本人 20 張券。效期從正式發券起算 168 小時，查詢當下即可辨識到期。排程只更新仍未使用的過期券，已核銷的券保留 <code>USED</code>。<a href="我的優惠券.md">票券狀態</a></p></details>
 <details><summary>6. 結帳與核銷</summary>
 <p><code>POST /api/orders</code> 依商品 SKU 從 PostgreSQL 取價。後端鎖住本人優惠券，檢查有效期和狀態，再於同一交易核銷並建單。折扣最多抵到 0 元。寫入訂單失敗時，券狀態一併回滾。<a href="結帳與核銷.md">結帳與交易</a></p></details>
 </section>
@@ -58,8 +58,18 @@
 </div>
 </section>
 <section aria-labelledby="scope">
-<h2 id="scope">目前的實作與驗證邊界</h2>
-<p>Vue 已接上登入、活動、票券和結帳，服務狀態可從 /health 開啟。Phase 7 本機曾通過 40 項後端單元測試和 Docker 整合驗證，包含並行核銷、重送與建單失敗回滾。Redis 採每秒同步 AOF，驟停仍可能失去最近寫入。<a href="log.md">開發與測試紀錄</a></p>
+<h2 id="scope">部署、監控與驗證</h2>
+<div class="grid">
+<article><h3>本機雙副本</h3><p>kind 實測同帳號的同鍵請求分別抵達兩個 Pod，回傳相同事件、只正式發出一張券，並完成零元結帳。Actuator 的內部 8081 埠提供探針和指標。</p></article>
+<article><h3>追蹤一次發券</h3><p>HTTP 的 <code>X-Request-Id</code> 隨 Redis Stream 及 RabbitMQ 訊息傳遞，可在交易提交後的結構化日誌查到。<code>QUEUED</code> 指標也包含同鍵重送，正式發券以 PostgreSQL 為準。</p></article>
+</div>
+<h3>雙副本 Compose 壓測</h3>
+<ul>
+<li>40 帳號搶 10 張券，首次領券 p95 為 1.83 秒。</li>
+<li>300 帳號搶 10 張券，首次領券 p95 為 3.11 秒、p99 為 3.18 秒，超過 3 秒門檻。40 次同鍵並行重送均取得原事件，最後正式發券 10 張，Redis 和 PostgreSQL 餘量皆為 0，佇列清空。</li>
+<li>每秒送 5 筆領券、持續 60 秒，330 張庫存中正式發出 300 張，兩邊各剩 30 張。300 筆 HTTP 請求均受理，請求延遲 p95 為 237.58 毫秒、p99 為 393.08 毫秒。</li>
+</ul>
+<p>Redis 採每秒同步 AOF，驟停仍可能失去最近寫入。kind 展示使用單節點，尚未驗證跨節點高可用。<a href="log.md">開發與測試紀錄</a></p>
 </section>
 </main>
 <script>
