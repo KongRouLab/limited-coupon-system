@@ -11,7 +11,7 @@ base, project = sys.argv[1:]
 assert project.startswith('coupon-check-')
 
 
-def request(path, expected=None, authorization=None, body=None, key=None):
+def request(path, expected=None, authorization=None, body=None, key=None, method=None):
     headers = {'Content-Type': 'application/json'}
     if authorization:
         headers['Authorization'] = authorization
@@ -19,7 +19,7 @@ def request(path, expected=None, authorization=None, body=None, key=None):
         headers['Idempotency-Key'] = key
     data = json.dumps(body).encode() if body is not None else None
     try:
-        response = urllib.request.urlopen(urllib.request.Request(base + path, data, headers), timeout=10)
+        response = urllib.request.urlopen(urllib.request.Request(base + path, data, headers, method=method), timeout=10)
     except urllib.error.HTTPError as error:
         response = error
     with response:
@@ -27,7 +27,7 @@ def request(path, expected=None, authorization=None, body=None, key=None):
         payload = response.read()
     if expected is not None:
         assert status == expected, (path, status, expected, payload)
-    return status, json.loads(payload) if payload else None
+    return status, json.loads(payload) if payload and payload[:1] in (b'{', b'[', b'"') else None
 
 
 def login(email):
@@ -99,3 +99,64 @@ finally:
     sql("DROP TRIGGER test_order_failure ON coupon.purchase_order; DROP FUNCTION coupon.test_order_failure();")
 buy(a, coupon, fail_key, 201)
 print('Checkout pricing, concurrent redemption, retry, and rollback checks passed')
+
+# 單一 JWT 在授權與撤權後應立即反映資料庫角色。
+products = '/api/admin/products'
+activities = '/api/admin/activities'
+request(products, 401)
+request(products, 403, b)
+sql("UPDATE coupon.account SET role='ADMIN' WHERE email='b@example.org'")
+assert request('/api/me', 200, b)[1]['role'] == 'ADMIN'
+item = dict(sku='demo11', name='tea11', unitPriceTwd=50)
+request(products, 201, b, item)
+request(products, 409, b, item)
+assert request(products + '?q=tea11&listed=false', 200, b)[1]['items'][0]['sku'] == 'demo11'
+assert all(p['sku'] != 'demo11' for p in request('/api/products', 200, a)[1]['items'])
+change = dict(name='updated', unitPriceTwd=60, listed=True, version=0)
+request(products + '/demo11', 200, b, change, method='PUT')
+request(products + '/demo11', 409, b, change, method='PUT')
+cart = dict(items=[dict(sku='demo11', quantity=1, expectedUnitPriceTwd=50)], couponId=make_coupon())
+assert request('/api/orders', 409, a, cart, str(uuid.uuid4()))[1]['code'] == 'CATALOG_CHANGED'
+assert sql(f"SELECT status FROM coupon.issued_coupon WHERE id='{cart['couponId']}'") == 'UNUSED'
+cart['items'][0]['expectedUnitPriceTwd'] = 60
+order_key = str(uuid.uuid4())
+receipt = request('/api/orders', 201, a, cart, order_key)[1]
+request(products + '/demo11', 200, b, dict(change, listed=False, version=1, unitPriceTwd=80), method='PUT')
+assert request('/api/orders', 200, a, cart, order_key)[1] == receipt
+cart['couponId'] = make_coupon()
+cart['items'][0]['expectedUnitPriceTwd'] = 80
+request('/api/orders', 409, a, cart, str(uuid.uuid4()))
+assert sql(f"SELECT status FROM coupon.issued_coupon WHERE id='{cart['couponId']}'") == 'UNUSED'
+
+draft = dict(title='Phase 11', total=3, faceValueTwd=40, startsAt='2020-01-01T00:00:00Z',
+             endsAt='2099-01-01T00:00:00Z', version=0)
+request(activities, 403, a, draft)
+activity_id = request(activities, 201, b, draft)[1]
+path = activities + '/' + activity_id
+public = '/api/activities/' + activity_id
+request(public, 404, a)
+request(public + '/claims', 404, a, {}, str(uuid.uuid4()))
+assert all(row['id'] != activity_id for row in request('/api/activities', 200, a)[1])
+request(path, 200, b, dict(draft, total=4), method='PUT')
+request(path + '/publish?version=0', 409, b, {})
+publish = path + '/publish?version=1'
+with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    list(pool.map(lambda _: request(publish, 200, b, {}), range(2)))
+request(path, 409, b, draft, method='PUT')
+request(public + '/claims', 202, a, {}, str(uuid.uuid4()))
+request(publish, 200, b, {})
+assert request(public, 200, a)[1]['remaining'] == 3
+page = 0
+while True:
+    result = request(activities + f'?page={page}', 200, b)[1]
+    match = next((row for row in result['items'] if row['id'] == activity_id), None)
+    if match:
+        assert match['remaining'] == 3
+        break
+    assert result['hasNext'], 'Published activity missing from admin pages'
+    page += 1
+actions = request('/api/admin/actions', 200, b)[1]['items']
+assert sum(row['action'] == 'PUBLISH_ACTIVITY' for row in actions) == 1
+sql("UPDATE coupon.account SET role='MEMBER' WHERE email='b@example.org'")
+request(products, 403, b)
+print('Phase 11 administrative checks passed')

@@ -29,7 +29,8 @@ services:
       RABBITMQ_DEFAULT_USER: coupon
       RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?Set RABBIT_PASSWORD}
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # 健康檢查與 broker 使用相同帳號，避免首次啟動時由 root 建立 Erlang cookie。
+      test: ["CMD", "gosu", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 3s
       timeout: 5s
       retries: 30
