@@ -44,6 +44,7 @@ python3 scripts/check-activity.py "$base" "$project" initial
 python3 scripts/check-claim.py "$base" "$project"
 python3 scripts/check-my-coupons.py "$base" "$project"
 python3 scripts/check-checkout.py "$base" "$project"
+compose logs --no-log-prefix backend | python3 scripts/check-logging.py
 compose restart backend
 verify_ready
 python3 scripts/check-activity.py "$base" "$project" restarted

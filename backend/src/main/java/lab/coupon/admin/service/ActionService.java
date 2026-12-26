@@ -1,5 +1,7 @@
 package lab.coupon.admin.service;
 
+import lab.coupon.observability.TransactionLog;
+import org.slf4j.event.Level;
 import java.util.UUID;
 import lab.coupon.admin.dto.AdminActionView;
 import lab.coupon.admin.dto.AdminPage;
@@ -21,7 +23,8 @@ public class ActionService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(UUID actor, String action, String target) {
-        actions.save(new AdminAction(actor, action, target));
+        AdminAction saved = actions.save(new AdminAction(actor, action, target));
+        TransactionLog.track(action, "audit.id", saved.view().id(), Level.INFO);
     }
 
     public AdminPage<AdminActionView> list(int page) {

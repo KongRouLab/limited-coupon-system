@@ -18,3 +18,7 @@
 ## 維護性審查
 
 逐項核對 [分層規範](../AGENTS.md#可維護性與分層)。檢查新增規則的歸屬、可見性、跨模組依賴、DTO 與交易邊界。要求有可獨立驗證的測試，並核對 ArchUnit 是否涵蓋新模組。搬移時檢查 JPQL、Spring 掃描、腳本和文件引用。
+
+## 日誌審查
+
+依 [Logging 規範](Logging規範.md) 核對欄位、交易結果、重送追蹤及敏感資訊。整合驗證由 scripts/verify-phase1.sh 呼叫 scripts/check-logging.py。

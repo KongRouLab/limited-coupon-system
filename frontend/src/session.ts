@@ -2,6 +2,18 @@ import axios, { type AxiosRequestConfig } from 'axios'
 import { ref } from 'vue'
 
 const client = axios.create({ baseURL: '/api', timeout: 8000 })
+client.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error)) {
+    const id = error.response?.headers?.['x-request-id']
+    const requestId = typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+      ? id : undefined
+    const status = error.response?.status
+    const report = !status || status >= 500 ? console.error : console.debug
+    report('API request failed', { status, requestId })
+  }
+  return Promise.reject(error)
+})
+
 export const signedIn = ref(false)
 let token = ''
 let revision = 0

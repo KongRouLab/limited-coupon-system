@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 
-const { post, request } = vi.hoisted(() => ({ post: vi.fn(), request: vi.fn() }))
+const { post, request, use } = vi.hoisted(() => ({ use: vi.fn(), post: vi.fn(), request: vi.fn() }))
 vi.mock('axios', () => ({
   default: {
-    create: () => ({ post, request }),
+    create: () => ({ post, request, interceptors: { response: { use } } }),
     isAxiosError: (error: unknown) => error instanceof Error,
   },
 }))
@@ -36,4 +36,22 @@ test('登出後才返回的續期不得恢復登入狀態', async () => {
   resolveRefresh({ data: { accessToken: 'late' } })
   await expect(pending).resolves.toBe(false)
   expect(signedIn.value).toBe(false)
+})
+
+test('只記錄狀態與合法的追蹤碼，原錯誤仍交給呼叫端', async () => {
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const requestId = '12345678-1234-1234-1234-123456789abc'
+  const reject = use.mock.calls[0][1]
+  try {
+    for (const id of [requestId, 'secret']) {
+      const error = Object.assign(new Error('secret'), {
+        response: { status: 503, headers: { 'x-request-id': id }, data: 'secret' },
+      })
+      await expect(reject(error)).rejects.toBe(error)
+      expect(report).toHaveBeenLastCalledWith('API request failed',
+        { status: 503, requestId: id === requestId ? id : undefined })
+    }
+  } finally {
+    report.mockRestore()
+  }
 })

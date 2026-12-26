@@ -31,4 +31,8 @@ router.beforeEach(async to => {
     return '/'
   }
 })
-createApp(RouterView).use(createPinia()).use(router).mount('#app')
+const app = createApp(RouterView)
+app.config.errorHandler = (_error, _instance, info) => {
+  console.error('Vue error', { phase: info })
+}
+app.use(createPinia()).use(router).mount('#app')
