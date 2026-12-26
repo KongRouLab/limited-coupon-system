@@ -1,5 +1,7 @@
 package lab.coupon.checkout.service;
 
+import lab.coupon.observability.TransactionLog;
+import org.slf4j.event.Level;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,7 @@ public class CheckoutService {
 
     @Transactional
     public Result checkout(UUID account, UUID requestId, CheckoutCommand request) {
+        TransactionLog.track("checkout", "coupon.id", request.couponId(), Level.DEBUG);
         Map<String, Integer> quantities = quantities(request.items());
         // 同帳號的重送先取得帳號列鎖，再檢查已提交的訂單。
         if (!accounts.lockForCheckout(account)) throw new BusinessException(BusinessException.Reason.UNAUTHENTICATED);
@@ -45,6 +48,7 @@ public class CheckoutService {
             if (!order.matches(request.couponId(), quantities)) {
                 throw new BusinessException(BusinessException.Reason.CONFLICT, "Request key reused with different checkout");
             }
+            TransactionLog.track("checkout.replay", "order.id", order.view().id(), Level.DEBUG);
             return new Result(order.view(), false);
         }
 
@@ -67,7 +71,9 @@ public class CheckoutService {
         int value = request.couponId() == null ? 0 : redemption.use(account, request.couponId());
         // 核銷與建單共用交易。寫入訂單或明細失敗時，券狀態也會回滾。
         PurchaseOrder order = new PurchaseOrder(account, request.couponId(), requestId, lines, value, Instant.now());
-        return new Result(orders.saveAndFlush(order).view(), true);
+        OrderView saved = orders.saveAndFlush(order).view();
+        TransactionLog.track("checkout.created", "order.id", saved.id(), Level.INFO);
+        return new Result(saved, true);
     }
 
     static Map<String, Integer> quantities(List<CheckoutCommand.Item> items) {

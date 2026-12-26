@@ -217,3 +217,25 @@
 目標是讓首次使用者依序完成啟動、載入活動與結帳，再按需查找後台、API、測試及部署。驗收包含保留原有指令與連結、排除過時資訊及區分 Compose 與 kind 的生命週期。
 
 調整 README 導覽與 API 速查表，移除後台尚未實作的舊說明。依 Reviewer 建議補列 curl 和 OpenSSL。純文件改動，單元測試不適用。4 段指令經 bash -n 驗證並與原有指令比對，7 個頁內錨點及專案文件 91 個相對路徑通過檢查。未啟動服務或執行部署。
+
+## Logging L0–L7 驗收
+
+- L0 核對原有 ECS、MDC、預扣與消費紀錄，制定欄位白名單。
+- L1 驗證 HTTP 關聯、例外、耗時與敏感資料排除。
+- L2 驗證身分結果與庫存初始化可追蹤。
+- L3 驗證預扣、轉送、重試及提交順序。
+- L4 驗證過期批次、核銷與回滾紀錄。
+- L5 驗證後台稽核關聯與前端錯誤識別碼。
+- L6 核對保存、容器輸出與負載影響。
+- L7 檢查排查手冊、回歸結果與獨立審查。
+
+### L0–L7 執行證據
+
+- L0 原有 RequestTrace、ECS、Redis traceId、RabbitMQ header 與發券提交紀錄可沿用。新增[規範](Logging規範.md)，獨立審查通過。純文件階段無單元測試。
+- L1–L2 將追蹤提前至 Security 前，使用路由樣板查身分結果，庫存狀態等交易結束才寫。測試涵蓋 401、403、例外傳遞、MDC 清除及敏感資料。
+- L3–L4 追加轉送失敗關聯、消費重試與重複發券識別，補過期數量與結帳交易結果。Reviewer 指出回滾測試可能未捕捉 DEBUG，已強制驗證 rolled_back。backend 執行 ./mvnw -o '-Dtest=*Test,ActivityStockIT,ClaimStockIT' test 共 62 通過，0 失敗、0 跳過，含 Redis、ArchUnit 與重試耗盡。
+- L5 以 audit.id 連結稽核，前端只列出狀態和合法追蹤碼。frontend 執行 npm test 共 10 通過，0 失敗、0 跳過，npm run build 通過。無頭 Chrome 以模擬 503 驗證 Console 有狀態與識別碼且無回應機密，未跑完整瀏覽器購物流程。
+- L6 本機 local 檔案輪替與 Compose local driver 設定完成，實際容器輸出確認有 service.node.name。未實測跨日輪替及 kind。原雙副本基準建立帳號逾時。使用基準 296d876 與修改版各一份暫存副本，延長建帳等準備請求至 60 秒，使用快取 k6 映像與相同 JVM 參數 -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2。linux/aarch64、8 CPU、約 3.8 GiB，LOAD_REPLICAS=1 LOAD_ACCOUNTS=20 bash scripts/load-test.sh。兩次均 20 VU、庫存 10、10 受理、10 售罄、40 同鍵重送、10 事件、10 人各一張、Redis 與 DB 餘量皆 0。含重送吞吐量 66.24 → 352.18 req/s，首次領券 P95 664.24 → 123.30 ms，P99 664.33 → 123.39 ms。DB commit/insert/update 計數快照差值 53/0/0 → 64/563/37，含背景工作且有統計延遲。單輪短測受冷啟動與環境影響，無法據此判斷效能提升或長時間負載成本。
+- L7 新增[排查手冊](錯誤排查手冊.md)及 Wiki 入口。相對連結、git diff --check 與 bash -n scripts/verify-phase1.sh 通過。
+- bash scripts/verify-phase1.sh 整套通過（1 通過、0 失敗、0 跳過），涵蓋 Phase 1–7、11，含中斷補送、並行核銷、回滾、重啟及實際 ECS 輸出與測試憑證排除。
+- 同一位獨立 Reviewer 完成 L0 審查、L1–L6 審查及 L1–L7 複審。已核對轉送失敗關聯、消費重試、回滾斷言、稽核 ID、401 說明與腳本順序，無阻擋缺陷。

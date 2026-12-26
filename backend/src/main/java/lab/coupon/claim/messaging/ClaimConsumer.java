@@ -34,13 +34,22 @@ record ClaimConsumer(CouponIssuer issuer) {
         // 只重試暫時性資料庫錯誤。每次呼叫 issuer 都建立新交易，耗盡後交給死信佇列。
         for (int attempt = 1; ; attempt++) {
             try {
-                issuer.issue(event);
-                log.atInfo().addKeyValue("activity.id", event.activityId())
+                boolean created = issuer.issue(event);
+                log.atInfo().addKeyValue("coupon.created", created).addKeyValue("activity.id", event.activityId())
                         .addKeyValue("event.id", event.streamEventId()).log("Claim delivery committed");
                 return;
             } catch (TransientDataAccessException failure) {
+                log.atLevel(attempt == 3 ? org.slf4j.event.Level.ERROR : org.slf4j.event.Level.WARN)
+                        .addKeyValue("activity.id", event.activityId()).addKeyValue("event.id", event.streamEventId())
+                        .addKeyValue("attempt", attempt).addKeyValue("error.type", failure.getClass().getName())
+                        .log(attempt == 3 ? "Claim retries exhausted" : "Retrying claim delivery");
                 if (attempt == 3) throw failure;
                 Thread.sleep(500L * attempt);
+            } catch (RuntimeException failure) {
+                log.atError().addKeyValue("activity.id", event.activityId())
+                        .addKeyValue("event.id", event.streamEventId())
+                        .addKeyValue("error.type", failure.getClass().getName()).log("Claim delivery failed");
+                throw failure;
             }
         }
     }

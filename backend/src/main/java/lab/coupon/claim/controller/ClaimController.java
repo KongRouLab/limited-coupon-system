@@ -27,6 +27,9 @@ record ClaimController(ClaimService service, MeterRegistry metrics) {
         if (result.eventId() != null) {
             log.atInfo().addKeyValue("activity.id", id).addKeyValue("event.id", result.eventId())
                     .log("Claim request queued");
+        } else {
+            log.atDebug().addKeyValue("activity.id", id).addKeyValue("event.action", result.code())
+                    .log("Claim not queued");
         }
         HttpStatus status = switch (result.status()) {
             case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;

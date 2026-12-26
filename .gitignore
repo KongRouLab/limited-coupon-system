@@ -8,3 +8,5 @@ dist/
 *.local
 
 /面試專案_技術清單.md
+
+/backend/logs/
