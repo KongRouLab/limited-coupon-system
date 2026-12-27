@@ -38,7 +38,9 @@ public class CheckoutService {
     public Result checkout(UUID account, UUID requestId, CheckoutCommand request) {
         Map<String, Integer> quantities = quantities(request.items());
         // 同帳號的重送先取得帳號列鎖，再檢查已提交的訂單。
-        if (!accounts.lockForCheckout(account)) throw new BusinessException(BusinessException.Reason.UNAUTHENTICATED);
+        if (!accounts.lockForCheckout(account)) {
+            throw new BusinessException(BusinessException.Reason.UNAUTHENTICATED);
+        }
         Optional<PurchaseOrder> existing = orders.findByAccountIdAndRequestId(account, requestId);
         if (existing.isPresent()) {
             PurchaseOrder order = existing.get();

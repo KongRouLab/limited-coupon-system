@@ -21,13 +21,15 @@ const router = createRouter({
       ],
     },
     { path: '/health', component: Home },
-  ]
+  ],
 })
 router.beforeEach(async to => {
   if (to.path.startsWith('/admin')) {
     try {
       if ((await authenticated<{ role: string }>({ url: '/me' })).role === 'ADMIN') return true
-    } catch { return '/' }
+    } catch {
+      return '/'
+    }
     return '/'
   }
 })

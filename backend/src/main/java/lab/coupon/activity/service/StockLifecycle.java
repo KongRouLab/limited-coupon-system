@@ -21,7 +21,9 @@ public class StockLifecycle {
     public CouponActivity initialize(UUID id) {
         CouponActivity activity = activities.findLockedById(id).orElseThrow();
         // 第二個請求取得列鎖後，須重新確認第一個請求是否已完成初始化。
-        if (!activity.published() || activity.state() != CouponActivity.StockState.NEW) return activity;
+        if (!activity.published() || activity.state() != CouponActivity.StockState.NEW) {
+            return activity;
+        }
         // 只有資料庫剩餘量等於總量，且 Redis 尚無庫存鍵時，才可首次寫入。
         // 如果任一條件不符，保留既有庫存並暫停活動，等待對帳。
         if (activity.remaining() != activity.total() || !stock.initializeOnce(id, activity.total())) {

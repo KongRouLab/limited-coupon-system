@@ -18,7 +18,9 @@ public class ActivityStock {
     }
 
     public boolean initializeOnce(UUID id, int quantity) {
-        if (quantity <= 0) throw new IllegalArgumentException("Stock must be positive");
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Stock must be positive");
+        }
         try {
             return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(ActivityKeys.stock(id), Integer.toString(quantity)));
         } catch (DataAccessException failure) {
@@ -29,7 +31,9 @@ public class ActivityStock {
     // MGET 依輸入順序回傳庫存，讓呼叫端可用索引對回活動。
     // 鍵不存在或型別並非字串時，該位置回傳 null。
     public List<String> read(List<UUID> ids) {
-        if (ids.isEmpty()) return List.of();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
         try {
             return redis.opsForValue().multiGet(ids.stream().map(ActivityKeys::stock).toList());
         } catch (DataAccessException failure) {
@@ -39,7 +43,9 @@ public class ActivityStock {
     }
 
     public static OptionalInt parseRemaining(String value, int total) {
-        if (value == null) return OptionalInt.empty();
+        if (value == null) {
+            return OptionalInt.empty();
+        }
         try {
             int count = Integer.parseInt(value);
             if (count < 0 || count > total || !Integer.toString(count).equals(value)) {

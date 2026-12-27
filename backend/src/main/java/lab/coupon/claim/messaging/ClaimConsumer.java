@@ -39,7 +39,9 @@ record ClaimConsumer(CouponIssuer issuer) {
                         .addKeyValue("event.id", event.streamEventId()).log("Claim delivery committed");
                 return;
             } catch (TransientDataAccessException failure) {
-                if (attempt == 3) throw failure;
+                if (attempt == 3) {
+                    throw failure;
+                }
                 Thread.sleep(500L * attempt);
             }
         }

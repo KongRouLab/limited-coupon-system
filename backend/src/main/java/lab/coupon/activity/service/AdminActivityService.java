@@ -24,7 +24,9 @@ public class AdminActivityService {
     static CouponActivity draft(ActivityInput input) {
         Instant start = input.startsAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         Instant end = input.endsAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-        if (!start.isBefore(end)) throw new BusinessException(BusinessException.Reason.INVALID_INPUT);
+        if (!start.isBefore(end)) {
+            throw new BusinessException(BusinessException.Reason.INVALID_INPUT);
+        }
         return CouponActivity.draft(input.title().strip(), input.total(), start, end, input.faceValueTwd());
     }
 
@@ -43,15 +45,21 @@ public class AdminActivityService {
         CouponActivity draft = draft(input);
         long version = input.version();
         CouponActivity current = locked(id);
-        if (current.published() || current.version() != version) throw new BusinessException(BusinessException.Reason.CONFLICT);
+        if (current.published() || current.version() != version) {
+            throw new BusinessException(BusinessException.Reason.CONFLICT);
+        }
         current.revise(draft);
         actions.record(actor, "EDIT_ACTIVITY", id.toString());
     }
 
     public void publish(UUID id, long version, UUID actor) {
         CouponActivity current = locked(id);
-        if (current.published()) return;
-        if (current.version() != version) throw new BusinessException(BusinessException.Reason.CONFLICT);
+        if (current.published()) {
+            return;
+        }
+        if (current.version() != version) {
+            throw new BusinessException(BusinessException.Reason.CONFLICT);
+        }
         current.publish();
         actions.record(actor, "PUBLISH_ACTIVITY", id.toString());
     }

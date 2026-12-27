@@ -19,7 +19,9 @@ public record ClaimPublisher(RabbitTemplate rabbit) {
         properties.setContentType(MessageProperties.CONTENT_TYPE_TEXT_PLAIN);
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
         properties.setMessageId(event.activityId() + "/" + event.streamEventId());
-        if (trace != null && !trace.isBlank()) properties.setHeader("coupon-trace-id", trace);
+        if (trace != null && !trace.isBlank()) {
+            properties.setHeader("coupon-trace-id", trace);
+        }
         Message message = new Message(encode(event).getBytes(StandardCharsets.UTF_8), properties);
         CorrelationData correlation = new CorrelationData(UUID.randomUUID().toString());
         rabbit.send("", ClaimMessaging.QUEUE, message, correlation);
@@ -36,7 +38,13 @@ public record ClaimPublisher(RabbitTemplate rabbit) {
 
     public static ClaimEvent decode(String payload) {
         String[] fields = payload.split("\n", -1);
-        if (fields.length != 3) throw new IllegalArgumentException("Invalid claim event");
-        return new ClaimEvent(UUID.fromString(fields[0]), UUID.fromString(fields[1]), fields[2]);
+        if (fields.length != 3) {
+            throw new IllegalArgumentException("Invalid claim event");
+        }
+        return new ClaimEvent(
+                UUID.fromString(fields[0]), // activityId
+                UUID.fromString(fields[1]), // accountId
+                fields[2]                   // streamEventId
+        );
     }
 }

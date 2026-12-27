@@ -120,7 +120,10 @@ class ClaimStockIT {
                 () -> stock.reserve(request, ClaimWindow.from(row)), () -> stock.reserve(request, ClaimWindow.from(row))));
         assertTrue(results.getFirst().startsWith("QUEUED:"));
         assertEquals(1, results.stream().distinct().count());
-        assertEquals("ALREADY_CLAIMED", stock.reserve(new ClaimRequest(row.id(), request.accountId(), "new"), ClaimWindow.from(row)));
+        assertEquals("ALREADY_CLAIMED", stock.reserve(
+                new ClaimRequest(row.id(), request.accountId(), "new"),
+                ClaimWindow.from(row)
+        ));
         assertEquals("1", template.opsForValue().get(ActivityKeys.stock(row.id())));
         assertEquals(1L, template.opsForStream().size(ActivityKeys.events(row.id())));
     }
@@ -142,7 +145,10 @@ class ClaimStockIT {
         assertTrue(queued.startsWith("QUEUED:"));
         template.opsForStream().delete(ActivityKeys.events(row.id()), queued.substring(7));
         assertEquals("INVALID_STOCK", stock.reserve(request, ClaimWindow.from(row)));
-        assertEquals("INVALID_STOCK", stock.reserve(new ClaimRequest(row.id(), UUID.randomUUID(), "next"), ClaimWindow.from(row)));
+        assertEquals("INVALID_STOCK", stock.reserve(
+                new ClaimRequest(row.id(), UUID.randomUUID(), "next"),
+                ClaimWindow.from(row)
+        ));
         assertEquals("1", template.opsForValue().get(ActivityKeys.stock(row.id())));
     }
 
@@ -163,8 +169,17 @@ class ClaimStockIT {
                 now.minusSeconds(120), now.minusSeconds(60), 100);
         CouponActivity paused = active(3);
         paused.pause();
-        assertEquals("UPCOMING", stock.reserve(new ClaimRequest(future.id(), UUID.randomUUID(), "key"), ClaimWindow.from(future)));
-        assertEquals("ENDED", stock.reserve(new ClaimRequest(past.id(), UUID.randomUUID(), "key"), ClaimWindow.from(past)));
-        assertEquals("UNAVAILABLE", stock.reserve(new ClaimRequest(paused.id(), UUID.randomUUID(), "key"), ClaimWindow.from(paused)));
+        assertEquals("UPCOMING", stock.reserve(
+                new ClaimRequest(future.id(), UUID.randomUUID(), "key"),
+                ClaimWindow.from(future)
+        ));
+        assertEquals("ENDED", stock.reserve(
+                new ClaimRequest(past.id(), UUID.randomUUID(), "key"),
+                ClaimWindow.from(past)
+        ));
+        assertEquals("UNAVAILABLE", stock.reserve(
+                new ClaimRequest(paused.id(), UUID.randomUUID(), "key"),
+                ClaimWindow.from(paused)
+        ));
     }
 }

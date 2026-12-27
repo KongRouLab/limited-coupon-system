@@ -21,16 +21,21 @@ def run(service, *args):
 def redis_snapshot():
     prefix = 'coupon:{' + activity + '}:'
     script = """
-        local s = redis.pcall('GET', KEYS[1])
-        local h = redis.pcall('HLEN', KEYS[2])
-        local e = redis.pcall('XLEN', KEYS[3])
-        if type(s) == 'table' or type(h) == 'table' or type(e) == 'table' then
+        local stock = redis.pcall('GET', KEYS[1])
+        local reserved = redis.pcall('HLEN', KEYS[2])
+        local events = redis.pcall('XLEN', KEYS[3])
+        if type(stock) == 'table' or type(reserved) == 'table' or type(events) == 'table' then
             return {'INVALID_KEY_TYPE'}
         end
-        return {s or false, h, e}
+        return {stock or false, reserved, events}
     """
-    return json.loads(run('redis', 'redis-cli', '--json', 'EVAL', script, '3',
-                          prefix + 'stock', prefix + 'claims', prefix + 'events'))
+    snapshot = run(
+        'redis', 'redis-cli', '--json', 'EVAL', script, '3',
+        prefix + 'stock',   # KEYS[1]
+        prefix + 'claims',  # KEYS[2]
+        prefix + 'events',  # KEYS[3]
+    )
+    return json.loads(snapshot)
 
 
 before = redis_snapshot()
@@ -55,7 +60,13 @@ else:
         issues.append('INVALID_REDIS_KEY_TYPE')
     else:
         raw_stock, reserved, events = after
-        stock = int(raw_stock) if isinstance(raw_stock, str) and raw_stock.isascii() and raw_stock.isdecimal() and len(raw_stock) <= 10 else None
+        valid_digits = (
+            isinstance(raw_stock, str)
+            and raw_stock.isascii()
+            and raw_stock.isdecimal()
+            and len(raw_stock) <= 10
+        )
+        stock = int(raw_stock) if valid_digits else None
         if stock is not None and str(stock) != raw_stock:
             stock = None
         result.update(redisRemaining=stock, reserved=reserved, streamEvents=events,

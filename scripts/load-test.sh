@@ -130,7 +130,17 @@ for attempt in {1..45}; do
     issued="$(db "SELECT count(*) FROM coupon.issued_coupon WHERE activity_id='$activity'")"
     if [[ "$issued" == "$expected_issued" ]] && \
         compose exec -T redis redis-cli --json XINFO GROUPS "coupon:{$activity}:events" |
-            jq -e 'map(if type == "array" then . as $row | reduce range(0; length; 2) as $i ({}; .[$row[$i]] = $row[$i+1]) else . end) |
+            jq -e 'map(
+                if type == "array" then
+                    . as $row |
+                    reduce range(0; length; 2) as $i (
+                        {};
+                        .[$row[$i]] = $row[$i+1]
+                    )
+                else
+                    .
+                end
+            ) |
                 any(.name == "coupon-relay" and .pending == 0 and .lag == 0)' >/dev/null && \
         compose exec -T rabbitmq rabbitmqctl -q list_queues name messages_ready messages_unacknowledged --formatter=json |
             jq -e '[.[] | select(.name == "coupon.issue" or .name == "coupon.issue.dead")] |

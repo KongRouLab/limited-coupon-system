@@ -57,18 +57,33 @@ public class ClaimRelay {
     }
 
     private void relay(String key) throws Exception {
-        if (!Long.valueOf(1).equals(redis.execute(ENSURE_GROUP, List.of(key), GROUP))) return;
+        Long groupReady = redis.execute(ENSURE_GROUP,
+                List.of(key), // KEYS[1]
+                GROUP         // ARGV[1]
+        );
+        if (!Long.valueOf(1).equals(groupReady)) {
+            return;
+        }
+
+        // 先接手逾時未確認的事件，再讀取新事件。
         StreamOperations<String, String, String> stream = redis.opsForStream();
         PendingMessages pending = stream.pending(key, GROUP, Range.unbounded(), BATCH, IDLE);
         List<RecordId> ids = new ArrayList<>();
-        for (PendingMessage message : pending) ids.add(message.getId());
+        for (PendingMessage message : pending) {
+            ids.add(message.getId());
+        }
         if (!ids.isEmpty()) {
-            forward(stream, key, stream.claim(key, GROUP, consumerName, IDLE, ids.toArray(RecordId[]::new)));
+            List<MapRecord<String, String, String>> reclaimed = stream.claim(
+                    key, GROUP, consumerName, IDLE, ids.toArray(RecordId[]::new)
+            );
+            forward(stream, key, reclaimed);
         }
 
         List<MapRecord<String, String, String>> records = stream.read(Consumer.from(GROUP, consumerName),
                 StreamReadOptions.empty().count(BATCH), StreamOffset.create(key, ReadOffset.lastConsumed()));
-        if (records != null) forward(stream, key, records);
+        if (records != null) {
+            forward(stream, key, records);
+        }
     }
 
     private void forward(StreamOperations<String, String, String> stream, String key,
@@ -91,7 +106,9 @@ public class ClaimRelay {
     private static ClaimEvent readEvent(String key, MapRecord<String, String, String> record) {
         String activityId = record.getValue().get("activityId");
         String accountId = record.getValue().get("accountId");
-        if (activityId == null || accountId == null) throw new IllegalArgumentException("Missing claim fields");
+        if (activityId == null || accountId == null) {
+            throw new IllegalArgumentException("Missing claim fields");
+        }
         ClaimEvent event = new ClaimEvent(UUID.fromString(activityId), UUID.fromString(accountId),
                 record.getId().getValue());
         if (!key.equals(ActivityKeys.events(event.activityId()))) {

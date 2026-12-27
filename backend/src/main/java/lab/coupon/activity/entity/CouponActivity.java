@@ -42,7 +42,9 @@ public class CouponActivity {
 
     // 活動區間包含開始時間，並排除結束時間。因此到達 endsAt 時立即回傳 ENDED。
     public Period period(Instant now) {
-        if (now.isBefore(startsAt)) return Period.UPCOMING;
+        if (now.isBefore(startsAt)) {
+            return Period.UPCOMING;
+        }
         return now.isBefore(endsAt) ? Period.ACTIVE : Period.ENDED;
     }
 
@@ -57,7 +59,9 @@ public class CouponActivity {
     }
 
     public void revise(CouponActivity draft) {
-        if (published) throw new IllegalStateException("Published activity");
+        if (published) {
+            throw new IllegalStateException("Published activity");
+        }
         title = draft.title;
         total = draft.total;
         remaining = total;
@@ -75,16 +79,30 @@ public class CouponActivity {
     public int remaining() { return remaining; }
     public StockState state() { return stockState; }
     public void confirmIssue() {
-        if (remaining <= 0) throw new IllegalStateException("No remaining database stock");
+        if (remaining <= 0) {
+            throw new IllegalStateException("No remaining database stock");
+        }
         remaining--;
     }
     public void pause() { stockState = StockState.PAUSED; }
     public void markReady() {
-        if (stockState != StockState.NEW) throw new IllegalStateException("Reconciliation required");
+        if (stockState != StockState.NEW) {
+            throw new IllegalStateException("Reconciliation required");
+        }
         stockState = StockState.READY;
     }
 
     public ActivityView view(Instant now, Integer stock) {
-        return new ActivityView(id, title, total, faceValueTwd, startsAt, endsAt, period(now), stock, stock != null);
+        return new ActivityView(
+                id,
+                title,
+                total,
+                faceValueTwd,
+                startsAt,
+                endsAt,
+                period(now),
+                stock,
+                stock != null
+        );
     }
 }

@@ -24,7 +24,9 @@ public class ClaimService {
     ClaimService(ActivityService activities, StockLifecycle lifecycle, ClaimStock stock,
                  @Value("${coupon.claim.rate.limit:5}") int limit,
                  @Value("${coupon.claim.rate.window-ms:10000}") long windowMs) {
-        if (limit <= 0 || windowMs <= 0) throw new IllegalArgumentException("Claim rate must be positive");
+        if (limit <= 0 || windowMs <= 0) {
+            throw new IllegalArgumentException("Claim rate must be positive");
+        }
         this.activities = activities;
         this.lifecycle = lifecycle;
         this.stock = stock;

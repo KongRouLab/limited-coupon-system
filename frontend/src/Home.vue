@@ -30,7 +30,20 @@ onMounted(check)
 </template>
 
 <style scoped>
-main { max-width: 36rem; margin: 14vh auto; padding: 2rem; color: #143636; font-family: system-ui, sans-serif; }
-small { color: #087468; font-weight: bold; letter-spacing: .2em; }
-h1 { font-size: clamp(2rem, 7vw, 4rem); margin: .3em 0; }
+main {
+  max-width: 36rem;
+  margin: 14vh auto;
+  padding: 2rem;
+  color: #143636;
+  font-family: system-ui, sans-serif;
+}
+small {
+  color: #087468;
+  font-weight: bold;
+  letter-spacing: 0.2em;
+}
+h1 {
+  font-size: clamp(2rem, 7vw, 4rem);
+  margin: 0.3em 0;
+}
 </style>

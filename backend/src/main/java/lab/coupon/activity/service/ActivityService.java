@@ -36,13 +36,12 @@ public class ActivityService {
     }
 
     public ActivityView detail(UUID id) {
-        CouponActivity activity = activities.findById(id).filter(CouponActivity::published).orElseThrow(() -> new BusinessException(BusinessException.Reason.NOT_FOUND));
+        CouponActivity activity = findPublished(id);
         return views(List.of(activity)).getFirst();
     }
 
     public ClaimWindow forClaim(UUID id) {
-        CouponActivity activity = activities.findById(id).filter(CouponActivity::published)
-                .orElseThrow(() -> new BusinessException(BusinessException.Reason.NOT_FOUND));
+        CouponActivity activity = findPublished(id);
         if (activity.state() == CouponActivity.StockState.NEW
                 && activity.period(Instant.now()) == CouponActivity.Period.ACTIVE) {
             activity = lifecycle.initialize(id);
@@ -50,9 +49,16 @@ public class ActivityService {
         return ClaimWindow.from(activity);
     }
 
+    private CouponActivity findPublished(UUID id) {
+        return activities.findById(id)
+                .filter(CouponActivity::published)
+                .orElseThrow(() -> new BusinessException(BusinessException.Reason.NOT_FOUND));
+    }
+
     private List<ActivityView> views(List<CouponActivity> rows) {
-        List<CouponActivity> initialized = rows.stream().map(row -> row.state() == CouponActivity.StockState.NEW
-                ? lifecycle.initialize(row.id()) : row).toList();
+        List<CouponActivity> initialized = rows.stream()
+                .map(row -> row.state() == CouponActivity.StockState.NEW ? lifecycle.initialize(row.id()) : row)
+                .toList();
         List<String> values = stock.read(initialized.stream().map(CouponActivity::id).toList());
         Instant now = Instant.now();
         List<ActivityView> result = new ArrayList<ActivityView>();
@@ -62,8 +68,11 @@ public class ActivityService {
             Integer remaining = null;
             if (activity.state() == CouponActivity.StockState.READY) {
                 OptionalInt count = ActivityStock.parseRemaining(values.get(i), activity.total());
-                if (count.isPresent()) remaining = count.getAsInt();
-                else lifecycle.pause(activity.id(), activity.version());
+                if (count.isPresent()) {
+                    remaining = count.getAsInt();
+                } else {
+                    lifecycle.pause(activity.id(), activity.version());
+                }
             }
             result.add(activity.view(now, remaining));
         }

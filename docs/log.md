@@ -217,3 +217,20 @@
 目標是讓首次使用者依序完成啟動、載入活動與結帳，再按需查找後台、API、測試及部署。驗收包含保留原有指令與連結、排除過時資訊及區分 Compose 與 kind 的生命週期。
 
 調整 README 導覽與 API 速查表，移除後台尚未實作的舊說明。依 Reviewer 建議補列 curl 和 OpenSSL。純文件改動，單元測試不適用。4 段指令經 bash -n 驗證並與原有指令比對，7 個頁內錨點及專案文件 91 個相對路徑通過檢查。未啟動服務或執行部署。
+
+## 領券 Lua 參數可讀性
+
+目標是讓讀者能從 ClaimStock 直接查到 Lua 的參數位置，保留傳入順序與值。限流與預扣呼叫逐行標示 KEYS、ARGV，已對照 claim-rate.lua 和 claim.lua。忽略註解與空白後比對 Java 原始碼一致，git diff --check 通過。僅排版及註解，未執行單元與整合測試。
+
+獨立審查確認兩處呼叫共 14 個索引皆正確。
+
+## 全專案可讀性檢查
+
+目標是讓跨系統參數、條件與長呼叫容易逐行核對，保留資料格式與業務行為。驗收涵蓋後端測試、前端測試與建置、腳本檢查及獨立審查。
+
+逐項標註 Redis Lua、RabbitMQ 訊息與 Argon2 參數，拆開活動查詢、結帳輸入及後台清單轉換，整理 Vue、測試、壓測和對帳腳本。首次前端測試未涵蓋 Dashboard，正式建置發現格式化後點擊事件的兩個敘述失去分隔。改用 toggleRegistration，新增 Dashboard.test.ts 驗證錯誤訊息與密碼欄位限制，另將新增活動草稿移至 createDraft。
+
+- 後端 `./mvnw -o '-Dtest=*Test,*IT' test` 通過 58，失敗 0，跳過 0，含 9 個真實 Redis 測試。
+- 前端 `npm test` 通過 10，失敗 0，跳過 0，`npm run build` 通過。使用 jsdom，未實測瀏覽器畫面。
+- Python AST、bash -n、Node 模組語法與 git diff --check 通過。以模擬輸出核對 6 組庫存輸入及 4 組 jq 佇列資料，全部通過。未跑完整 Compose、k6 或 Kubernetes 測試。
+- 獨立 Reviewer 核對 19 個 Lua 參數索引，複審確認前端事件修正及草稿預設值，無阻擋問題。
