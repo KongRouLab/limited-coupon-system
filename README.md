@@ -1,4 +1,4 @@
-# 限量優惠券系統
+# 限量優惠券系統 Demo
 
 Vue 與 Spring Boot 的本機展示專案。用 Redis Lua 原子預扣庫存，經 RabbitMQ 非同步發券，再由 PostgreSQL 唯一約束防止同一帳號重複領券。結帳時，核銷與建單共用一筆交易。
 
