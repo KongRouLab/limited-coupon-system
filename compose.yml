@@ -37,6 +37,11 @@ services:
     volumes:
       - rabbit-data:/var/lib/rabbitmq
   backend:
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
     build: backend
     environment:
       COUPON_EXPIRATION_POLL_MS: ${COUPON_EXPIRATION_POLL_MS:-60000}

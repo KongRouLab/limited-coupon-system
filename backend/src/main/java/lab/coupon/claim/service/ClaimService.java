@@ -50,6 +50,9 @@ public class ClaimService {
             }
             return response(outcome);
         } catch (DataAccessException failure) {
+            org.slf4j.LoggerFactory.getLogger(ClaimService.class).atError()
+                    .addKeyValue("activity.id", request.activityId())
+                    .addKeyValue("error.type", failure.getClass().getName()).log("Claim storage failed");
             return response("UNAVAILABLE");
         }
     }

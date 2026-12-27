@@ -15,8 +15,8 @@ public class CouponExpiration {
     }
 
     @Transactional
-    public void expireDueCoupons() {
+    public int expireDueCoupons() {
         // 在 SQL 的條件內檢查仍未使用，重跑排程也不會覆蓋已使用的券。
-        coupons.expireUnused(Instant.now(), CouponStatus.UNUSED, CouponStatus.EXPIRED);
+        return coupons.expireUnused(Instant.now(), CouponStatus.UNUSED, CouponStatus.EXPIRED);
     }
 }
