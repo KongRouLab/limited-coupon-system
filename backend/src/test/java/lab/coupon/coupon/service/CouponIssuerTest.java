@@ -31,8 +31,8 @@ class CouponIssuerTest {
                 .thenReturn(Optional.empty(), Optional.of(new IssuedCoupon(activityId, accountId, "123-0", Instant.EPOCH)));
         CouponIssuer issuer = new CouponIssuer(new ActivityInventoryService(activities), coupons);
 
-        issuer.issue(event);
-        issuer.issue(event);
+        assertEquals(true, issuer.issue(event));
+        assertEquals(false, issuer.issue(event));
 
         assertEquals(0, activity.remaining());
         verify(coupons, times(1)).save(any(IssuedCoupon.class));

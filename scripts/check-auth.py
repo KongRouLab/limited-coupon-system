@@ -2,6 +2,7 @@
 import concurrent.futures
 import json
 import sys
+import uuid
 import urllib.error
 import urllib.request
 from http.cookies import SimpleCookie
@@ -30,6 +31,7 @@ def request(path, body=None, access=None, cookie=None, header=True):
 def check(code, *args, **kwargs):
     status, headers, body = request(*args, **kwargs)
     assert status == code, (args[0], status, code)
+    assert str(uuid.UUID(headers["X-Request-Id"])) == headers["X-Request-Id"]
     return headers, body
 
 

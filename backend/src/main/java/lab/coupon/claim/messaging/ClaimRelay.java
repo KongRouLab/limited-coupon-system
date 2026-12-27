@@ -76,7 +76,9 @@ public class ClaimRelay {
             List<MapRecord<String, String, String>> reclaimed = stream.claim(
                     key, GROUP, consumerName, IDLE, ids.toArray(RecordId[]::new)
             );
-            forward(stream, key, reclaimed);
+            if (!forward(stream, key, reclaimed)) {
+                return;
+            }
         }
 
         List<MapRecord<String, String, String>> records = stream.read(Consumer.from(GROUP, consumerName),
@@ -86,7 +88,7 @@ public class ClaimRelay {
         }
     }
 
-    private void forward(StreamOperations<String, String, String> stream, String key,
+    private boolean forward(StreamOperations<String, String, String> stream, String key,
                          List<MapRecord<String, String, String>> records) throws Exception {
         for (MapRecord<String, String, String> record : records) {
             ClaimEvent event;
@@ -97,10 +99,23 @@ public class ClaimRelay {
                 log.warn("Invalid claim event in stream {} at {}", key, record.getId());
                 continue;
             }
-            publisher.publish(event, record.getValue().get("traceId"));
+            String trace = record.getValue().get("traceId");
+            try {
+                publisher.publish(event, trace);
+            } catch (InterruptedException interrupted) {
+                throw interrupted;
+            } catch (Exception failure) {
+                log.atWarn().addKeyValue("trace.id", trace).addKeyValue("activity.id", event.activityId())
+                        .addKeyValue("event.id", event.streamEventId())
+                        .addKeyValue("error.type", failure.getClass().getName()).log("Claim publication will retry");
+                return false;
+            }
+            log.atDebug().addKeyValue("trace.id", trace).addKeyValue("activity.id", event.activityId())
+                    .addKeyValue("event.id", event.streamEventId()).log("Claim publication confirmed");
             // 只確認已轉送的事件，保留 Stream entry 供原本的重送與完整性檢查。
             stream.acknowledge(key, GROUP, record.getId());
         }
+        return true;
     }
 
     private static ClaimEvent readEvent(String key, MapRecord<String, String, String> record) {
