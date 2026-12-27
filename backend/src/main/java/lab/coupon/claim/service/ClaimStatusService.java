@@ -20,7 +20,9 @@ public class ClaimStatusService {
 
     public ClaimResponse status(UUID activity, UUID account) {
         Optional<String> issued = coupons.issuedEvent(activity, account);
-        if (issued.isPresent()) return new ClaimResponse("ISSUED", issued.get());
+        if (issued.isPresent()) {
+            return new ClaimResponse("ISSUED", issued.get());
+        }
 
         // 只有預扣紀錄與事件都存在，才能確認請求已受理。
         String event = receipts.pendingEvent(activity, account)

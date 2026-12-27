@@ -59,7 +59,9 @@ public class AuthService {
         Optional<Account> account = accounts.findByEmail(email.toLowerCase(Locale.ROOT));
         // 帳號不存在時也驗證一次雜湊，減少登入耗時的差異。
         boolean valid = passwords.matches(password, account.map(Account::passwordHash).orElse(dummyHash));
-        if (!valid || account.isEmpty()) throw unauthorized();
+        if (!valid || account.isEmpty()) {
+            throw unauthorized();
+        }
         UUID id = account.get().id();
         // family 在同一次登入內保持固定，完整憑證的後半段則會輪替。
         // 即使登出帶來輪替前的 Cookie，仍能透過 family 撤銷同一個工作階段。
@@ -75,7 +77,9 @@ public class AuthService {
     public Session refresh(String token) {
         RefreshSession session = sessions.findByTokenHash(hash(token)).orElseThrow(AuthService::unauthorized);
         Instant now = Instant.now();
-        if (!session.activeAt(now)) throw unauthorized();
+        if (!session.activeAt(now)) {
+            throw unauthorized();
+        }
         String next = family(token) + "." + randomToken();
         // 交易提交時，JPA 會將輪替後的雜湊與期限寫回資料庫。
         session.rotate(hash(next), now);

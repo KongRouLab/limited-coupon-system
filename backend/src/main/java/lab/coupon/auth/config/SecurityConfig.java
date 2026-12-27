@@ -21,7 +21,9 @@ class SecurityConfig {
     @Bean
     SecretKey signingKey(@Value("${JWT_SECRET}") String secret) {
         byte[] bytes = Base64.getDecoder().decode(secret);
-        if (bytes.length != 32) throw new IllegalArgumentException("JWT key must be 32 bytes");
+        if (bytes.length != 32) {
+            throw new IllegalArgumentException("JWT key must be 32 bytes");
+        }
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
 
@@ -54,8 +56,15 @@ class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/api/ready", "/actuator/health/liveness", "/actuator/health/readiness", "/api/auth/register", "/api/auth/login",
-                                "/api/auth/refresh", "/api/auth/logout").permitAll()
+                        .requestMatchers(
+                                "/api/ready",
+                                "/actuator/health/liveness",
+                                "/actuator/health/readiness",
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout"
+                        ).permitAll()
                         .requestMatchers("/api/admin/**").access((authentication, context) -> {
                             Object principal = authentication.get().getPrincipal();
                             boolean allowed = principal instanceof Jwt jwt && accounts

@@ -239,3 +239,20 @@
 - L7 新增[排查手冊](錯誤排查手冊.md)及 Wiki 入口。相對連結、git diff --check 與 bash -n scripts/verify-phase1.sh 通過。
 - bash scripts/verify-phase1.sh 整套通過（1 通過、0 失敗、0 跳過），涵蓋 Phase 1–7、11，含中斷補送、並行核銷、回滾、重啟及實際 ECS 輸出與測試憑證排除。
 - 同一位獨立 Reviewer 完成 L0 審查、L1–L6 審查及 L1–L7 複審。已核對轉送失敗關聯、消費重試、回滾斷言、稽核 ID、401 說明與腳本順序，無阻擋缺陷。
+
+## 領券 Lua 參數可讀性
+
+目標是讓讀者能從 ClaimStock 直接查到 Lua 的參數位置，保留傳入順序與值。限流與預扣呼叫逐行標示 KEYS、ARGV，已對照 claim-rate.lua 和 claim.lua。忽略註解與空白後比對 Java 原始碼一致，git diff --check 通過。僅排版及註解，未執行單元與整合測試。
+
+獨立審查確認兩處呼叫共 14 個索引皆正確。
+
+## 全專案可讀性檢查
+
+目標是讓跨系統參數、條件與長呼叫容易逐行核對，保留資料格式與業務行為。驗收涵蓋後端測試、前端測試與建置、腳本檢查及獨立審查。
+
+逐項標註 Redis Lua、RabbitMQ 訊息與 Argon2 參數，拆開活動查詢、結帳輸入及後台清單轉換，整理 Vue、測試、壓測和對帳腳本。首次前端測試未涵蓋 Dashboard，正式建置發現格式化後點擊事件的兩個敘述失去分隔。改用 toggleRegistration，新增 Dashboard.test.ts 驗證錯誤訊息與密碼欄位限制，另將新增活動草稿移至 createDraft。
+
+- 後端 `./mvnw -o '-Dtest=*Test,*IT' test` 通過 58，失敗 0，跳過 0，含 9 個真實 Redis 測試。
+- 前端 `npm test` 通過 10，失敗 0，跳過 0，`npm run build` 通過。使用 jsdom，未實測瀏覽器畫面。
+- Python AST、bash -n、Node 模組語法與 git diff --check 通過。以模擬輸出核對 6 組庫存輸入及 4 組 jq 佇列資料，全部通過。未跑完整 Compose、k6 或 Kubernetes 測試。
+- 獨立 Reviewer 核對 19 個 Lua 參數索引，複審確認前端事件修正及草稿預設值，無阻擋問題。

@@ -20,13 +20,21 @@ record CheckoutController(CheckoutService checkout) {
     record Request(@NotEmpty @Size(max = 50) List<@NotNull @Valid Item> items, UUID couponId) {}
 
     @PostMapping("/api/orders")
-    ResponseEntity<OrderView> checkout(@RequestHeader("Idempotency-Key") UUID requestId,
-                                                @Valid @RequestBody Request request,
-                                                @AuthenticationPrincipal Jwt jwt) {
+    ResponseEntity<OrderView> checkout(
+            @RequestHeader("Idempotency-Key") UUID requestId,
+            @Valid @RequestBody Request request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
         UUID account = AccountSubject.parse(jwt.getSubject());
-        CheckoutService.Result result = checkout.checkout(account, requestId,
-                new CheckoutCommand(request.items().stream().map(item -> new CheckoutCommand.Item(
-                        item.sku(), item.quantity(), item.expectedUnitPriceTwd())).toList(), request.couponId()));
+        List<CheckoutCommand.Item> items = request.items().stream()
+                .map(item -> new CheckoutCommand.Item(
+                        item.sku(),
+                        item.quantity(),
+                        item.expectedUnitPriceTwd()
+                ))
+                .toList();
+        CheckoutCommand command = new CheckoutCommand(items, request.couponId());
+        CheckoutService.Result result = checkout.checkout(account, requestId, command);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .cacheControl(CacheControl.noStore()).body(result.order());
     }

@@ -52,7 +52,14 @@ public class PurchaseOrder {
     public OrderView view() {
         List<OrderView.Item> items = lines.stream().map(line -> new OrderView.Item(
                 line.sku(), line.productName(), line.unitPriceTwd(), line.quantity())).toList();
-        return new OrderView(id, couponId, items, subtotalTwd, discountTwd,
-                subtotalTwd - discountTwd, createdAt);
+        return new OrderView(
+                id,
+                couponId,
+                items,
+                subtotalTwd,
+                discountTwd,
+                subtotalTwd - discountTwd,
+                createdAt
+        );
     }
 }

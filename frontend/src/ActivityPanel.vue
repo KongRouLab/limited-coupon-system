@@ -43,9 +43,14 @@ function countdown(activity: Activity) {
   if (state === 'ENDED') return '活動已結束'
   const target = Date.parse(state === 'ACTIVE' ? activity.endsAt : activity.startsAt)
   const seconds = Math.max(0, Math.ceil((target - now.value) / 1000))
-  return (state === 'ACTIVE' ? '距結束 ' : '距開始 ') +
+  return (
+    (state === 'ACTIVE' ? '距結束 ' : '距開始 ') +
     (seconds >= 3600 ? Math.floor(seconds / 3600) + ' 小時 ' : '') +
-    Math.floor(seconds / 60) % 60 + ' 分 ' + seconds % 60 + ' 秒'
+    (Math.floor(seconds / 60) % 60) +
+    ' 分 ' +
+    (seconds % 60) +
+    ' 秒'
+  )
 }
 
 async function readReceipt(id: string) {
@@ -62,7 +67,9 @@ async function claim(activity: Activity) {
   message.value = ''
   try {
     const receipt = await authenticated<Receipt>({
-      url: '/activities/' + id + '/claims', method: 'POST', headers: { 'Idempotency-Key': key },
+      url: '/activities/' + id + '/claims',
+      method: 'POST',
+      headers: { 'Idempotency-Key': key },
     })
     states.value[id] = receipt.status
     await load()
@@ -70,7 +77,11 @@ async function claim(activity: Activity) {
     const state = axios.isAxiosError(error) ? error.response?.data?.status : undefined
     if (state === 'ALREADY_CLAIMED') {
       message.value = '這個活動已領取或已受理過。'
-      try { await readReceipt(id) } catch { message.value = '這個活動已受理過領券，請稍後確認。' }
+      try {
+        await readReceipt(id)
+      } catch {
+        message.value = '這個活動已受理過領券，請稍後確認。'
+      }
     } else {
       if (state === 'SOLD_OUT') await load()
       message.value = state === 'SOLD_OUT' ? '優惠券已發完。' : describeError(error)
@@ -87,21 +98,35 @@ onMounted(() => {
     if (polling || stopped) return
     polling = true
     try {
-      await Promise.all(Object.keys(states.value).filter(id => states.value[id] === 'QUEUED').map(async id => {
-        try { await readReceipt(id) } catch { /* 暫時查不到時保留排隊狀態。 */ }
-      }))
+      await Promise.all(
+        Object.keys(states.value)
+          .filter(id => states.value[id] === 'QUEUED')
+          .map(async id => {
+            try {
+              await readReceipt(id)
+            } catch {
+              /* 暫時查不到時保留排隊狀態。 */
+            }
+          })
+      )
     } finally {
       polling = false
     }
   }, 1500)
 })
-onUnmounted(() => { stopped = true; clearInterval(timer) })
+onUnmounted(() => {
+  stopped = true
+  clearInterval(timer)
+})
 </script>
 
 <template>
   <section aria-labelledby="activity-heading">
     <header class="section-head">
-      <div><h1 id="activity-heading">限量活動</h1><p>查看活動時間與目前可用的優惠券。</p></div>
+      <div>
+        <h1 id="activity-heading">限量活動</h1>
+        <p>查看活動時間與目前可用的優惠券。</p>
+      </div>
       <button class="secondary" type="button" :disabled="busy" @click="load()">重新整理</button>
     </header>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
@@ -118,14 +143,26 @@ onUnmounted(() => { stopped = true; clearInterval(timer) })
           <strong>NT$ {{ activity.faceValueTwd }}</strong>
           <span v-if="states[activity.id] === 'ISSUED'" class="tag">已領取</span>
           <span v-else-if="states[activity.id] === 'QUEUED'" class="tag">排隊中</span>
-          <button v-else type="button"
-            :disabled="phase(activity) !== 'ACTIVE' || !activity.stockKnown || !activity.remaining || claiming.includes(activity.id)"
-            @click="claim(activity)">{{ claiming.includes(activity.id) ? '送出中…' : '領取' }}</button>
+          <button
+            v-else
+            type="button"
+            :disabled="
+              phase(activity) !== 'ACTIVE' ||
+              !activity.stockKnown ||
+              !activity.remaining ||
+              claiming.includes(activity.id)
+            "
+            @click="claim(activity)"
+          >
+            {{ claiming.includes(activity.id) ? '送出中…' : '領取' }}
+          </button>
         </div>
       </li>
     </ul>
     <div class="pagination">
-      <button class="secondary" :disabled="busy || page === 0" @click="load(page - 1)">上一頁</button>
+      <button class="secondary" :disabled="busy || page === 0" @click="load(page - 1)">
+        上一頁
+      </button>
       <span>第 {{ page + 1 }} 頁</span>
       <button class="secondary" :disabled="busy || !canNext" @click="load(page + 1)">下一頁</button>
     </div>

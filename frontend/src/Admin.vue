@@ -6,7 +6,9 @@ import { ref, watch } from 'vue'
 const router = useRouter()
 const leaving = ref(false)
 const failed = ref(false)
-watch(signedIn, value => { if (!value && !leaving.value) router.replace('/') })
+watch(signedIn, value => {
+  if (!value && !leaving.value) router.replace('/')
+})
 async function logout() {
   leaving.value = true
   try {
@@ -31,19 +33,54 @@ async function logout() {
       </nav>
       <button class="secondary" :disabled="leaving" @click="logout">登出</button>
     </header>
-    <main class="content"><p v-if="failed" class="notice">伺服器未確認登出，請重試。</p><RouterView v-if="signedIn" /></main>
+    <main class="content">
+      <p v-if="failed" class="notice">伺服器未確認登出，請重試。</p>
+      <RouterView v-if="signedIn" />
+    </main>
   </div>
 </template>
 
 <style>
-.admin nav a { text-decoration: none; padding: .6rem; border-radius: .5rem; }
-.admin nav .router-link-active { background: var(--moss); font-weight: bold; }
-.admin .summary { margin-bottom: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: end; }
-.admin .tools { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
-.admin .tools input, .admin .tools select { width: auto; max-width: 100%; }
-.admin .list-item { overflow-wrap: anywhere; flex-wrap: wrap; }
-.admin .filters { margin-bottom: 1rem; }
-.admin .tag { display: inline-block; margin-left: .5rem; }
-.admin small { color: var(--muted); }
-.admin .topbar nav { flex-wrap: wrap; }
+.admin nav a {
+  text-decoration: none;
+  padding: 0.6rem;
+  border-radius: 0.5rem;
+}
+.admin nav .router-link-active {
+  background: var(--moss);
+  font-weight: bold;
+}
+.admin .summary {
+  margin-bottom: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: end;
+}
+.admin .tools {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.admin .tools input,
+.admin .tools select {
+  width: auto;
+  max-width: 100%;
+}
+.admin .list-item {
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.admin .filters {
+  margin-bottom: 1rem;
+}
+.admin .tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+}
+.admin small {
+  color: var(--muted);
+}
+.admin .topbar nav {
+  flex-wrap: wrap;
+}
 </style>

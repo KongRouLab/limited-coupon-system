@@ -46,7 +46,9 @@ public class IssuedCoupon {
     public UUID activityId() { return activityId; }
 
     public boolean markUsed(Instant now) {
-        if (status.effectiveAt(expiresAt, now) != CouponStatus.UNUSED) return false;
+        if (status.effectiveAt(expiresAt, now) != CouponStatus.UNUSED) {
+            return false;
+        }
         status = CouponStatus.USED;
         return true;
     }

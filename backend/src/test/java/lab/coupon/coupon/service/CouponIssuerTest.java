@@ -45,7 +45,8 @@ class CouponIssuerTest {
         when(coupons.findByActivityIdAndAccountId(activityId, accountId))
                 .thenReturn(Optional.of(new IssuedCoupon(activityId, accountId, "124-0", Instant.EPOCH)));
 
-        assertThrows(IllegalStateException.class, () -> new CouponIssuer(new ActivityInventoryService(activities), coupons).issue(event));
+        assertThrows(IllegalStateException.class, () ->
+                new CouponIssuer(new ActivityInventoryService(activities), coupons).issue(event));
         assertEquals(1, activity.remaining());
         verify(coupons, never()).save(any());
     }

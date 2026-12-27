@@ -31,7 +31,11 @@ async function identify() {
 
 onMounted(async () => {
   if (!signedIn.value) await refreshSession()
-  try { await identify() } catch (error) { message.value = describeError(error) }
+  try {
+    await identify()
+  } catch (error) {
+    message.value = describeError(error)
+  }
   restoring.value = false
 })
 
@@ -54,8 +58,18 @@ async function submit() {
 async function logout() {
   busy.value = true
   message.value = ''
-  try { await signOut() } catch { message.value = '伺服器未確認登出，請重試登出。' }
-  finally { busy.value = false }
+  try {
+    await signOut()
+  } catch {
+    message.value = '伺服器未確認登出，請重試登出。'
+  } finally {
+    busy.value = false
+  }
+}
+
+function toggleRegistration() {
+  registering.value = !registering.value
+  message.value = ''
 }
 </script>
 
@@ -64,8 +78,15 @@ async function logout() {
     <header class="topbar">
       <RouterLink class="brand" to="/">限量優惠券</RouterLink>
       <nav v-if="signedIn" aria-label="主要功能">
-        <button v-for="entry in tabs" :key="entry.id" type="button"
-          :aria-current="tab === entry.id ? 'page' : undefined" @click="tab = entry.id">{{ entry.label }}</button>
+        <button
+          v-for="entry in tabs"
+          :key="entry.id"
+          type="button"
+          :aria-current="tab === entry.id ? 'page' : undefined"
+          @click="tab = entry.id"
+        >
+          {{ entry.label }}
+        </button>
         <RouterLink v-if="admin" to="/admin">管理後台</RouterLink>
       </nav>
       <button v-if="signedIn" class="secondary" :disabled="busy" @click="logout">登出</button>
@@ -76,17 +97,42 @@ async function logout() {
         <h1>{{ registering ? '建立帳號' : '登入' }}</h1>
         <p>登入後查看限量活動、領券或結帳。</p>
         <form @submit.prevent="submit">
-          <label>Email<input v-model="email" type="email" required maxlength="254" autocomplete="email"></label>
-          <label>密碼<input v-model="password" type="password" required maxlength="256"
-            :minlength="registering ? 15 : undefined" :autocomplete="registering ? 'new-password' : 'current-password'"></label>
+          <label>
+            Email
+            <input v-model="email" type="email" required maxlength="254" autocomplete="email" />
+          </label>
+          <label>
+            密碼
+            <input
+              v-model="password"
+              type="password"
+              required
+              maxlength="256"
+              :minlength="registering ? 15 : undefined"
+              :autocomplete="registering ? 'new-password' : 'current-password'"
+            />
+          </label>
           <p v-if="registering" class="hint">密碼至少 15 個字元。</p>
           <p v-if="message" class="notice" role="status">{{ message }}</p>
-          <button type="submit" :disabled="busy">{{ busy ? '處理中…' : registering ? '註冊並登入' : '登入' }}</button>
+          <button type="submit" :disabled="busy">
+            {{ busy ? '處理中…' : registering ? '註冊並登入' : '登入' }}
+          </button>
         </form>
-        <button class="text-button" :disabled="busy" @click="registering = !registering; message = ''">
+        <button
+          class="text-button"
+          :disabled="busy"
+          @click="toggleRegistration"
+        >
           {{ registering ? '已有帳號，返回登入' : '建立帳號' }}
         </button>
-        <button v-if="message === '伺服器未確認登出，請重試登出。'" class="secondary" :disabled="busy" @click="logout">重試登出</button>
+        <button
+          v-if="message === '伺服器未確認登出，請重試登出。'"
+          class="secondary"
+          :disabled="busy"
+          @click="logout"
+        >
+          重試登出
+        </button>
       </div>
       <ActivityPanel v-else-if="tab === 'activities'" />
       <MyCouponsPanel v-else-if="tab === 'coupons'" />

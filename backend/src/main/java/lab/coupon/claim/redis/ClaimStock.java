@@ -29,17 +29,34 @@ public class ClaimStock {
 
     public long retryAfterMillis(ClaimRequest request, int limit, long windowMs) {
         String key = ActivityKeys.prefix(request.activityId()) + "rate:" + request.accountId();
-        Long result = redis.execute(RATE, List.of(key), Integer.toString(limit), Long.toString(windowMs));
-        if (result == null) throw new IllegalStateException("Missing rate script result");
+        Long result = redis.execute(RATE,
+                List.of(key),            // KEYS[1]
+                Integer.toString(limit), // ARGV[1]
+                Long.toString(windowMs)  // ARGV[2]
+        );
+        if (result == null) {
+            throw new IllegalStateException("Missing rate script result");
+        }
         return result;
     }
 
     public String reserve(ClaimRequest request, ClaimWindow activity) {
         UUID id = activity.id();
-        return redis.execute(CLAIM, List.of(ActivityKeys.stock(id), ActivityKeys.claims(id), ActivityKeys.events(id)),
-                request.accountId().toString(), request.idempotencyKey(), request.activityId().toString(),
-                micros(activity.startsAt()), micros(activity.endsAt()), Integer.toString(activity.total()),
-                activity.state(), Objects.toString(MDC.get(RequestTrace.FIELD), ""));
+        return redis.execute(CLAIM,
+                List.of(
+                        ActivityKeys.stock(id),  // KEYS[1]
+                        ActivityKeys.claims(id), // KEYS[2]
+                        ActivityKeys.events(id)  // KEYS[3]
+                ),
+                request.accountId().toString(),                   // ARGV[1]
+                request.idempotencyKey(),                         // ARGV[2]
+                request.activityId().toString(),                  // ARGV[3]
+                micros(activity.startsAt()),                      // ARGV[4]
+                micros(activity.endsAt()),                        // ARGV[5]
+                Integer.toString(activity.total()),               // ARGV[6]
+                activity.state(),                                 // ARGV[7]
+                Objects.toString(MDC.get(RequestTrace.FIELD), "") // ARGV[8]
+        );
     }
 
     private static String micros(Instant time) {

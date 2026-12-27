@@ -43,7 +43,9 @@ record ClaimConsumer(CouponIssuer issuer) {
                         .addKeyValue("activity.id", event.activityId()).addKeyValue("event.id", event.streamEventId())
                         .addKeyValue("attempt", attempt).addKeyValue("error.type", failure.getClass().getName())
                         .log(attempt == 3 ? "Claim retries exhausted" : "Retrying claim delivery");
-                if (attempt == 3) throw failure;
+                if (attempt == 3) {
+                    throw failure;
+                }
                 Thread.sleep(500L * attempt);
             } catch (RuntimeException failure) {
                 log.atError().addKeyValue("activity.id", event.activityId())

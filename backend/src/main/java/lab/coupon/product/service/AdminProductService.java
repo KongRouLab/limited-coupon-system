@@ -1,5 +1,6 @@
 package lab.coupon.product.service;
 
+import java.util.List;
 import java.util.UUID;
 import lab.coupon.admin.dto.AdminPage;
 import lab.coupon.admin.service.ActionService;
@@ -30,8 +31,14 @@ public class AdminProductService {
     @Transactional(readOnly = true)
     public AdminPage<AdminProductRow> list(int page, String q, Boolean listed) {
         Slice<Product> rows = products.search(q.strip(), listed, AdminPage.request(page, Sort.by("sku")));
-        return new AdminPage<>(rows.map(p -> new AdminProductRow(p.sku(), p.name(), p.unitPriceTwd(), p.listed(), p.version()))
-                .getContent(), page, rows.hasNext());
+        List<AdminProductRow> items = rows.map(product -> new AdminProductRow(
+                product.sku(),
+                product.name(),
+                product.unitPriceTwd(),
+                product.listed(),
+                product.version()
+        )).getContent();
+        return new AdminPage<>(items, page, rows.hasNext());
     }
 
     public void create(CreateProduct input, UUID actor) {
@@ -47,7 +54,9 @@ public class AdminProductService {
 
     public void edit(String sku, EditProduct input, UUID actor) {
         Product product = products.findById(sku).orElseThrow(() -> new BusinessException(BusinessException.Reason.NOT_FOUND));
-        if (!product.version().equals(input.version())) throw new BusinessException(BusinessException.Reason.CONFLICT);
+        if (!product.version().equals(input.version())) {
+            throw new BusinessException(BusinessException.Reason.CONFLICT);
+        }
         product.update(input.name().strip(), input.unitPriceTwd(), input.listed());
         try {
             products.flush();

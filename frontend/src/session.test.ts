@@ -16,20 +16,31 @@ test('並行的 401 共用一次續期，每個請求只重送一次', async () 
   await signIn('demo@example.org', 'demo', false)
 
   const unauthorized = Object.assign(new Error('Unauthorized'), { response: { status: 401 } })
-  request.mockRejectedValueOnce(unauthorized).mockRejectedValueOnce(unauthorized)
-    .mockResolvedValueOnce({ data: 'one' }).mockResolvedValueOnce({ data: 'two' })
+  request
+    .mockRejectedValueOnce(unauthorized)
+    .mockRejectedValueOnce(unauthorized)
+    .mockResolvedValueOnce({ data: 'one' })
+    .mockResolvedValueOnce({ data: 'two' })
   post.mockResolvedValueOnce({ data: { accessToken: 'new' } })
 
-  await expect(Promise.all([authenticated({ url: '/one' }), authenticated({ url: '/two' })]))
-    .resolves.toEqual(['one', 'two'])
+  await expect(
+    Promise.all([authenticated({ url: '/one' }), authenticated({ url: '/two' })])
+  ).resolves.toEqual(['one', 'two'])
   expect(post.mock.calls.filter(([path]) => path === '/auth/refresh')).toHaveLength(1)
-  expect(request.mock.calls.slice(2).map(([config]) => config.headers.Authorization))
-    .toEqual(['Bearer new', 'Bearer new'])
+  expect(request.mock.calls.slice(2).map(([config]) => config.headers.Authorization)).toEqual([
+    'Bearer new',
+    'Bearer new',
+  ])
 })
 
 test('登出後才返回的續期不得恢復登入狀態', async () => {
   let resolveRefresh!: (value: { data: { accessToken: string } }) => void
-  post.mockImplementationOnce(() => new Promise(resolve => { resolveRefresh = resolve }))
+  post.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        resolveRefresh = resolve
+      })
+  )
   post.mockResolvedValueOnce({})
   const pending = refreshSession()
   await signOut()

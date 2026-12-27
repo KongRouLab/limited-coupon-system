@@ -32,9 +32,20 @@ public class AdminActivityQueryService {
             OptionalInt count = ActivityStock.parseRemaining(values.get(i), activity.total());
             Integer remaining = activity.state() == CouponActivity.StockState.READY && count.isPresent()
                     ? count.getAsInt() : null;
-            result.add(new AdminActivityRow(activity.id(), activity.title(), activity.total(), activity.faceValueTwd(),
-                    activity.startsAt(), activity.endsAt(), activity.published(), activity.version(),
-                    activity.total() - activity.remaining(), remaining, databaseAt, redisAt));
+            result.add(new AdminActivityRow(
+                    activity.id(),
+                    activity.title(),
+                    activity.total(),
+                    activity.faceValueTwd(),
+                    activity.startsAt(),
+                    activity.endsAt(),
+                    activity.published(),
+                    activity.version(),
+                    activity.total() - activity.remaining(), // PostgreSQL 已發券數
+                    remaining, // Redis 預扣後的剩餘量
+                    databaseAt,
+                    redisAt
+            ));
         }
         return new AdminPage<>(result, page, rows.hasNext());
     }

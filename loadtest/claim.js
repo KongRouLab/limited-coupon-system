@@ -42,22 +42,36 @@ export default function () {
   const index = exec.scenario.iterationInTest;
   // 固定速率在結束邊界可能多排一輪，只對備妥帳號的輪次送請求。
   if (index >= tokens.length) return;
-  const headers = { Authorization: 'Bearer ' + tokens[index], 'Idempotency-Key': runId + '-' + index };
-  const response = http.post(base + '/api/activities/' + activity + '/claims', null,
-    { headers, tags: { name: 'claim' }, responseCallback: http.expectedStatuses(202, 409) });
-  if (response.status !== 202 && response.status !== 409) fail('領券收到非預期 HTTP ' + response.status);
+  const headers = {
+    Authorization: 'Bearer ' + tokens[index],
+    'Idempotency-Key': runId + '-' + index,
+  };
+  const response = http.post(base + '/api/activities/' + activity + '/claims', null, {
+    headers,
+    tags: { name: 'claim' },
+    responseCallback: http.expectedStatuses(202, 409),
+  });
+  if (response.status !== 202 && response.status !== 409)
+    fail('領券收到非預期 HTTP ' + response.status);
   const status = response.json('status');
   const accepted = response.status === 202 && status === 'QUEUED';
   const exhausted = response.status === 409 && status === 'SOLD_OUT';
   queued.add(accepted ? 1 : 0);
   soldOut.add(exhausted ? 1 : 0);
-  check(response, { '受理或售罄': () => accepted || exhausted });
+  check(response, { 受理或售罄: () => accepted || exhausted });
   if (accepted && !rate) {
     const event = response.json('eventId');
-    const replay = ['POST', base + '/api/activities/' + activity + '/claims', null,
-      { headers, tags: { name: 'replay' } }];
+    const replay = [
+      'POST',
+      base + '/api/activities/' + activity + '/claims',
+      null,
+      { headers, tags: { name: 'replay' } },
+    ];
     for (const result of http.batch([replay, replay, replay, replay])) {
-      check(result, { '同鍵並行重送得到相同事件': r => Boolean(event) && r.status === 202 && r.json('eventId') === event });
+      check(result, {
+        同鍵並行重送得到相同事件: (r) =>
+          Boolean(event) && r.status === 202 && r.json('eventId') === event,
+      });
     }
   }
 }

@@ -37,7 +37,8 @@ export function activeAccount() {
 export function refreshSession() {
   if (refreshing) return refreshing
   const current = revision
-  refreshing = client.post<{ accessToken: string }>('/auth/refresh', {}, { headers: authHeader })
+  refreshing = client
+    .post<{ accessToken: string }>('/auth/refresh', {}, { headers: authHeader })
     .then(({ data }) => {
       if (revision !== current) return false
       setToken(data.accessToken)
@@ -47,7 +48,9 @@ export function refreshSession() {
       if (revision === current) setToken('')
       return false
     })
-    .finally(() => { refreshing = undefined })
+    .finally(() => {
+      refreshing = undefined
+    })
   return refreshing
 }
 
@@ -66,18 +69,22 @@ export async function signOut() {
 }
 
 export async function authenticated<T>(config: AxiosRequestConfig): Promise<T> {
-  const send = (bearer: string) => client.request<T>({
-    ...config,
-    headers: { ...config.headers, Authorization: 'Bearer ' + bearer },
-  }).then(result => result.data)
-  if (!token && !await refreshSession()) throw new Error('SIGNED_OUT')
+  const send = (bearer: string) =>
+    client
+      .request<T>({
+        ...config,
+        headers: { ...config.headers, Authorization: 'Bearer ' + bearer },
+      })
+      .then(result => result.data)
+  if (!token && !(await refreshSession())) throw new Error('SIGNED_OUT')
   const current = revision
   const sent = token
   try {
     return await send(sent)
   } catch (error) {
-    if (current !== revision || !axios.isAxiosError(error) || error.response?.status !== 401) throw error
-    if ((token && token !== sent) || await refreshSession()) return send(token)
+    if (current !== revision || !axios.isAxiosError(error) || error.response?.status !== 401)
+      throw error
+    if ((token && token !== sent) || (await refreshSession())) return send(token)
     throw error
   }
 }
@@ -87,13 +94,20 @@ export function describeError(error: unknown) {
     const response = error.response
     if (!response) return '連線逾時或中斷，請稍後重試。'
     switch (response.status) {
-      case 400: return '資料格式不正確，請檢查後再送出。'
-      case 401: return '登入失敗或登入已到期，請檢查帳號密碼。'
-      case 403: return '需要管理員權限。'
-      case 404: return '找不到指定資料，請重新整理。'
-      case 409: return '此操作與目前狀態衝突，請重新整理。'
-      case 429: return '請求過於頻繁，請稍後再試。'
-      case 503: return '服務暫時不可用，請稍後再試。'
+      case 400:
+        return '資料格式不正確，請檢查後再送出。'
+      case 401:
+        return '登入失敗或登入已到期，請檢查帳號密碼。'
+      case 403:
+        return '需要管理員權限。'
+      case 404:
+        return '找不到指定資料，請重新整理。'
+      case 409:
+        return '此操作與目前狀態衝突，請重新整理。'
+      case 429:
+        return '請求過於頻繁，請稍後再試。'
+      case 503:
+        return '服務暫時不可用，請稍後再試。'
     }
   }
   return '目前無法完成操作，請稍後再試。'
