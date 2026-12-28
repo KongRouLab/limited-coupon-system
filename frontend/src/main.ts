@@ -17,6 +17,8 @@ const router = createRouter({
         { path: '', redirect: '/admin/activities' },
         { path: 'activities', component: () => import('./AdminActivities.vue') },
         { path: 'products', component: () => import('./AdminProducts.vue') },
+        { path: 'reset', component: () => import('./AdminReset.vue') },
+        { path: 'demo', component: () => import('./Demo.vue') },
         { path: 'actions', component: () => import('./AdminActions.vue') },
       ],
     },

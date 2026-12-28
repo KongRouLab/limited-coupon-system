@@ -1,7 +1,7 @@
 package lab.coupon.common.exception;
 
 public final class BusinessException extends RuntimeException {
-    public enum Reason { INVALID_INPUT, UNAUTHENTICATED, NOT_FOUND, CONFLICT, UNAVAILABLE, CATALOG_CHANGED }
+    public enum Reason { INVALID_INPUT, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, UNAVAILABLE, CATALOG_CHANGED }
 
     private final Reason reason;
 

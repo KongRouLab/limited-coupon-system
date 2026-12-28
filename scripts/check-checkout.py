@@ -143,6 +143,12 @@ publish = path + '/publish?version=1'
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     list(pool.map(lambda _: request(publish, 200, b, {}), range(2)))
 request(path, 409, b, draft, method='PUT')
+assert request(public, 200, b)[1]['remaining'] == 4
+request(public + '/claims', 403, b, {}, str(uuid.uuid4()))
+request(public + '/claims/me', 403, b)
+request('/api/coupons/me', 403, b)
+buy(b, None, str(uuid.uuid4()), 403)
+assert request(public, 200, b)[1]['remaining'] == 4
 request(public + '/claims', 202, a, {}, str(uuid.uuid4()))
 request(publish, 200, b, {})
 assert request(public, 200, a)[1]['remaining'] == 3
@@ -159,4 +165,7 @@ actions = request('/api/admin/actions', 200, b)[1]['items']
 assert sum(row['action'] == 'PUBLISH_ACTIVITY' for row in actions) == 1
 sql("UPDATE coupon.account SET role='MEMBER' WHERE email='b@example.org'")
 request(products, 403, b)
+request('/api/coupons/me', 200, b)
+request(public + '/claims', 202, b, {}, str(uuid.uuid4()))
+buy(b, None, str(uuid.uuid4()), 201)
 print('Phase 11 administrative checks passed')

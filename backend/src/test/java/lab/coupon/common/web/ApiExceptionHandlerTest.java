@@ -14,6 +14,7 @@ class ApiExceptionHandlerTest {
         Map<BusinessException.Reason, Integer> expected = Map.of(
                 BusinessException.Reason.INVALID_INPUT, 400,
                 BusinessException.Reason.UNAUTHENTICATED, 401,
+                BusinessException.Reason.FORBIDDEN, 403,
                 BusinessException.Reason.NOT_FOUND, 404,
                 BusinessException.Reason.CONFLICT, 409,
                 BusinessException.Reason.UNAVAILABLE, 503);

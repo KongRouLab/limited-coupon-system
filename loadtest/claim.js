@@ -38,6 +38,11 @@ export const options = {
   },
 };
 
+function field(response, name) {
+  try { return response.json(name); }
+  catch { return undefined; }
+}
+
 export default function () {
   const index = exec.scenario.iterationInTest;
   // 固定速率在結束邊界可能多排一輪，只對備妥帳號的輪次送請求。
@@ -51,11 +56,15 @@ export default function () {
     tags: { name: 'claim' },
     responseCallback: http.expectedStatuses(202, 409),
   });
-  if (response.status !== 202 && response.status !== 409)
-    fail('領券收到非預期 HTTP ' + response.status);
-  const status = response.json('status');
+  const status = field(response, 'status');
   const accepted = response.status === 202 && status === 'QUEUED';
   const exhausted = response.status === 409 && status === 'SOLD_OUT';
+  if (__ENV.LOAD_DEMO === '1') {
+    const label = accepted ? 'queued' : exhausted ? 'sold' : 'error';
+    console.log('@demo claim ' + label + ' ' + response.timings.duration + ' ' + Date.now());
+  }
+  if (response.status !== 202 && response.status !== 409)
+    fail('領券收到非預期 HTTP ' + response.status);
   queued.add(accepted ? 1 : 0);
   soldOut.add(exhausted ? 1 : 0);
   check(response, { 受理或售罄: () => accepted || exhausted });
@@ -68,10 +77,9 @@ export default function () {
       { headers, tags: { name: 'replay' } },
     ];
     for (const result of http.batch([replay, replay, replay, replay])) {
-      check(result, {
-        同鍵並行重送得到相同事件: (r) =>
-          Boolean(event) && r.status === 202 && r.json('eventId') === event,
-      });
+      const same = Boolean(event) && result.status === 202 && field(result, 'eventId') === event;
+      if (__ENV.LOAD_DEMO === '1') console.log('@demo replay ' + Number(same));
+      check(result, { 同鍵並行重送得到相同事件: () => same });
     }
   }
 }

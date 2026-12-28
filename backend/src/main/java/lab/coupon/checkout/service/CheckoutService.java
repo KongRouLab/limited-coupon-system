@@ -41,9 +41,7 @@ public class CheckoutService {
         TransactionLog.track("checkout", "coupon.id", request.couponId(), Level.DEBUG);
         Map<String, Integer> quantities = quantities(request.items());
         // 同帳號的重送先取得帳號列鎖，再檢查已提交的訂單。
-        if (!accounts.lockForCheckout(account)) {
-            throw new BusinessException(BusinessException.Reason.UNAUTHENTICATED);
-        }
+        accounts.lockForCheckout(account);
         Optional<PurchaseOrder> existing = orders.findByAccountIdAndRequestId(account, requestId);
         if (existing.isPresent()) {
             PurchaseOrder order = existing.get();

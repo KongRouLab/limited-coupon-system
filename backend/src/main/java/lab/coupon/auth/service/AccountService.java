@@ -3,6 +3,7 @@ package lab.coupon.auth.service;
 import java.util.Optional;
 import java.util.UUID;
 import lab.coupon.auth.entity.Account;
+import lab.coupon.common.exception.BusinessException;
 import lab.coupon.auth.repository.AccountRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,11 +22,22 @@ public class AccountService {
     }
 
     public Optional<String> role(UUID id) {
-        return accounts.findById(id).map(Account::role);
+        return accounts.findRoleById(id);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean lockForCheckout(UUID id) {
-        return accounts.findLockedById(id).isPresent();
+    public void lockForCheckout(UUID id) {
+        requireMember(accounts.findLockedById(id).map(Account::role));
+    }
+
+    public void requireMember(UUID id) {
+        requireMember(role(id));
+    }
+
+    private static void requireMember(Optional<String> role) {
+        String current = role.orElseThrow(() -> new BusinessException(BusinessException.Reason.UNAUTHENTICATED));
+        if (!"MEMBER".equals(current)) {
+            throw new BusinessException(BusinessException.Reason.FORBIDDEN);
+        }
     }
 }
