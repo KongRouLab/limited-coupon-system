@@ -9,7 +9,10 @@ import lab.coupon.auth.service.AccountService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
@@ -65,15 +68,20 @@ class SecurityConfig {
                                 "/api/auth/refresh",
                                 "/api/auth/logout"
                         ).permitAll()
-                        .requestMatchers("/api/admin/**").access((authentication, context) -> {
-                            Object principal = authentication.get().getPrincipal();
-                            boolean allowed = principal instanceof Jwt jwt && accounts
-                                    .role(java.util.UUID.fromString(jwt.getSubject()))
-                                    .map("ADMIN"::equals).orElse(false);
-                            return new org.springframework.security.authorization.AuthorizationDecision(allowed);
-                        })
+                        .requestMatchers("/api/admin/**").access(currentRole(accounts, "ADMIN"))
+                        .requestMatchers("/api/coupons/me", "/api/activities/{id}/claims/me")
+                            .access(currentRole(accounts, "MEMBER"))
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoder)))
                 .build();
+    }
+
+    private AuthorizationManager<RequestAuthorizationContext> currentRole(AccountService accounts, String expected) {
+        return (authentication, context) -> {
+            Object principal = authentication.get().getPrincipal();
+            boolean allowed = principal instanceof Jwt jwt && accounts.role(java.util.UUID.fromString(jwt.getSubject()))
+                    .map(expected::equals).orElse(false);
+            return new AuthorizationDecision(allowed);
+        };
     }
 }

@@ -3,6 +3,7 @@ package lab.coupon.claim.service;
 import lab.coupon.activity.dto.ClaimWindow;
 import lab.coupon.activity.service.ActivityService;
 import lab.coupon.activity.service.StockLifecycle;
+import lab.coupon.auth.service.AccountService;
 import lab.coupon.claim.dto.ClaimRequest;
 import lab.coupon.claim.redis.ClaimStock;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,10 +19,11 @@ public class ClaimService {
     private final ActivityService activities;
     private final StockLifecycle lifecycle;
     private final ClaimStock stock;
+    private final AccountService accounts;
     private final int limit;
     private final long windowMs;
 
-    ClaimService(ActivityService activities, StockLifecycle lifecycle, ClaimStock stock,
+    ClaimService(ActivityService activities, StockLifecycle lifecycle, ClaimStock stock, AccountService accounts,
                  @Value("${coupon.claim.rate.limit:5}") int limit,
                  @Value("${coupon.claim.rate.window-ms:10000}") long windowMs) {
         if (limit <= 0 || windowMs <= 0) {
@@ -30,6 +32,7 @@ public class ClaimService {
         this.activities = activities;
         this.lifecycle = lifecycle;
         this.stock = stock;
+        this.accounts = accounts;
         this.limit = limit;
         this.windowMs = windowMs;
     }
@@ -41,6 +44,7 @@ public class ClaimService {
             if (retryMs > 0) {
                 return new Result(Outcome.RATE_LIMITED, "RATE_LIMITED", null, Math.ceilDiv(retryMs, 1000));
             }
+            accounts.requireMember(request.accountId());
             ClaimWindow activity = activities.forClaim(request.activityId());
             String outcome = stock.reserve(request, activity);
             // 確認庫存或事件資料異常才暫停活動，Redis 連線失敗則由下方回傳 503。

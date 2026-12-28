@@ -10,6 +10,7 @@ interface Action {
   occurredAt: string
 }
 const labels: Record<string, string> = {
+  RESET_DEMO: '重置 Demo 資料',
   CREATE_PRODUCT: '新增商品',
   EDIT_PRODUCT: '更新商品',
   CREATE_ACTIVITY: '建立草稿',

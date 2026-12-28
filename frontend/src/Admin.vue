@@ -25,11 +25,13 @@ async function logout() {
 <template>
   <div class="lab admin">
     <header class="topbar" :inert="leaving">
-      <RouterLink class="brand" to="/">限量優惠券</RouterLink>
+      <RouterLink class="brand" to="/admin">限量優惠券</RouterLink>
       <nav aria-label="後台功能">
         <RouterLink to="/admin/activities">活動管理</RouterLink>
         <RouterLink to="/admin/products">商品管理</RouterLink>
         <RouterLink to="/admin/actions">操作紀錄</RouterLink>
+        <RouterLink to="/admin/demo">壓力測試</RouterLink>
+        <RouterLink to="/admin/reset">重置 Demo</RouterLink>
       </nav>
       <button class="secondary" :disabled="leaving" @click="logout">登出</button>
     </header>

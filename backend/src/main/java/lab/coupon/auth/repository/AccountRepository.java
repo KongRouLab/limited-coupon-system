@@ -7,8 +7,12 @@ import lab.coupon.auth.entity.Account;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.jpa.repository.Query;
 
 public interface AccountRepository extends JpaRepository<Account, UUID> {
+    @Query("select a.role from Account a where a.id = ?1")
+    Optional<String> findRoleById(UUID id);
+
     Optional<Account> findByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

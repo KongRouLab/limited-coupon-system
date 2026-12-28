@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import ActivityPanel from './ActivityPanel.vue'
 import CheckoutPanel from './CheckoutPanel.vue'
 import MyCouponsPanel from './MyCouponsPanel.vue'
@@ -20,30 +21,39 @@ const registering = ref(false)
 const busy = ref(false)
 const message = ref('')
 
-const admin = ref(false)
+const router = useRouter()
+const member = ref(false)
 async function identify() {
-  admin.value = false
+  member.value = false
   if (signedIn.value) {
     const account = await authenticated<{ role: string }>({ url: '/me' })
-    admin.value = account.role === 'ADMIN'
+    if (account.role === 'ADMIN') await router.replace('/admin')
+    else member.value = account.role === 'MEMBER'
   }
 }
 
 onMounted(async () => {
   if (!signedIn.value) await refreshSession()
+  await retryIdentity()
+})
+
+async function retryIdentity() {
+  restoring.value = true
+  message.value = ''
   try {
     await identify()
   } catch (error) {
     message.value = describeError(error)
   }
   restoring.value = false
-})
+}
 
 async function submit() {
   if (busy.value) return
   busy.value = true
   message.value = ''
   try {
+    member.value = false
     await signIn(email.value, password.value, registering.value)
     password.value = ''
     await identify()
@@ -59,6 +69,7 @@ async function logout() {
   busy.value = true
   message.value = ''
   try {
+    member.value = false
     await signOut()
   } catch {
     message.value = '伺服器未確認登出，請重試登出。'
@@ -77,7 +88,7 @@ function toggleRegistration() {
   <div class="lab">
     <header class="topbar">
       <RouterLink class="brand" to="/">限量優惠券</RouterLink>
-      <nav v-if="signedIn" aria-label="主要功能">
+      <nav v-if="signedIn && member" aria-label="主要功能">
         <button
           v-for="entry in tabs"
           :key="entry.id"
@@ -87,7 +98,6 @@ function toggleRegistration() {
         >
           {{ entry.label }}
         </button>
-        <RouterLink v-if="admin" to="/admin">管理後台</RouterLink>
       </nav>
       <button v-if="signedIn" class="secondary" :disabled="busy" @click="logout">登出</button>
     </header>
@@ -134,6 +144,10 @@ function toggleRegistration() {
           重試登出
         </button>
       </div>
+      <p v-else-if="!member" class="notice" role="status">
+        {{ message || '正在確認帳號權限…' }}
+        <button v-if="!busy" class="secondary" @click="retryIdentity">重新確認</button>
+      </p>
       <ActivityPanel v-else-if="tab === 'activities'" />
       <MyCouponsPanel v-else-if="tab === 'coupons'" />
       <CheckoutPanel v-else />
